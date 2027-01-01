@@ -1,0 +1,76 @@
+"""Safety rules: ages, training, consent, supervision, hours and rest. Sample ids: s0-s2 leads, s6-s7 first-aiders, s18-s29 under 18."""
+import json
+from common import *
+def clear(g): go(g,"callout"); g.click("#clear")
+def no(g): return g.locator("#posts .no").count()
+def tap(g,i,n=1):
+    for _ in range(n): g.click(f"#y-{i}")
+def crew_rules():
+    with app() as (g,_):
+        clear(g); tap(g,"s25"); assert no(g)==6,"a minor alone must not be placed"
+        tap(g,"s0"); tap(g,"s6"); assert no(g)==3,"two adults on the day shift allow one minor"
+        clear(g)
+        for i in("s0","s1","s6","s7"): tap(g,i,2)
+        t=g.inner_text("#posts").replace("\n"," "); assert "Shift lead, night Empty" in t,t
+        clear(g); [tap(g,f"s{i}") for i in range(30) if g.is_enabled(f"#y-s{i}")]; assert no(g)==0 and "Lean" in g.inner_text("#cname"),g.inner_text("#crew")
+        go(g,"people"); g.click("[data-e=s2]"); g.select_option("#f-third","evac"); g.click("#f-save"); go(g,"callout"); assert "Full" in g.inner_text("#cname") and g.locator("#posts > div").count()==14
+def birthday_boundary():
+    # s15 turns 18 in January 2027: an adult from 1 February, never earlier
+    for when,want in(("2027-01-31T10:00:00","Support only"),("2027-02-01T10:00:00","needs adult training")):
+        with app(when) as (g,_):
+            g.evaluate("0"); go(g,"people"); g.fill("#q","Paolo"); assert want in g.inner_text("#tb"),(when,g.inner_text("#tb"))
+def signin_supervision():
+    with app() as (g,_):
+        assert "adult shift lead" in sign(g,"s25"); assert sign(g,"s0")==""; assert "different adult" in sign(g,"s25"),"one adult is not enough"
+        assert sign(g,"s6")==""; assert sign(g,"s25")==""; assert g.inner_text("#cover")==""
+        out(g,"s6"); assert "under-18" in g.inner_text("#cover").lower(),"losing cover must warn"
+def signin_night():
+    for when,ok in(("2027-01-06T06:59:00",False),("2027-01-06T07:00:00",True),("2027-01-06T16:00:00",True),("2027-01-06T16:01:00",False),("2027-01-06T19:00:00",False)):
+        with app(when) as (g,_):
+            sign(g,"s0"); sign(g,"s6"); m=sign(g,"s25"); assert (m=="")==ok,(when,m)
+def hours_and_rest():
+    with app("2027-01-06T07:30:00") as (g,_):
+        sign(g,"s0"); sign(g,"s6"); sign(g,"s25")
+        g.clock.set_fixed_time("2027-01-06T15:35:00"); g.reload(); assert "8 hours" in g.inner_text("#onduty")
+        out(g,"s25"); assert "8 hours" in sign(g,"s25")
+        g.clock.set_fixed_time("2027-01-06T19:35:00"); g.reload(); assert "12 hours" in g.inner_text("#onduty"); out(g,"s0"); assert "rest" in sign(g,"s0")
+        g.clock.set_fixed_time("2027-01-07T08:10:00"); g.reload(); assert sign(g,"s0")=="","rested for 12 hours"
+def after_seven():
+    with app("2027-01-06T15:00:00") as (g,_):
+        sign(g,"s0"); sign(g,"s6"); sign(g,"s25"); g.clock.set_fixed_time("2027-01-06T19:01:00"); g.reload(); assert "7 p.m." in g.inner_text("#onduty") and "Zed" in g.inner_text("#todo")
+def forced_evacuation():
+    with app() as (g,_):
+        sign(g,"s0"); sign(g,"s6"); go(g,"callout"); g.select_option("#alert","forced"); assert g.inner_text("#posts")=="" and "send no one" in g.inner_text("#cname")
+        assert g.locator("#tpl option[value=crew]").count()==0 and "FORCED" in g.input_value("#msg"); go(g,"week"); assert "no under-18" in sign(g,"s25")
+def crew_message_stays_true():
+    with app() as (g,_):
+        go(g,"callout"); g.select_option("#alert","red"); m=g.input_value("#msg"); assert "PROPOSED CREW" in m; g.fill("#msg",m.replace("[place] by [time]","the hall by 1 p.m.")); g.click("#y-s20"); assert g.input_value("#msg").endswith("the hall by 1 p.m..")
+        g.click("#clear"); assert "NOT COMPLETE" in g.input_value("#msg") and "Ana" not in g.input_value("#msg"); g.click("#undo"); assert "PROPOSED CREW" in g.input_value("#msg")
+def double_tap_signin():
+    with app() as (g,_):
+        g.click("#d-in summary"); g.select_option("#in-p","s0"); n=len([l for l in (data(g) or {"log":[]})["log"] if not l["out"]]) if g.evaluate("!!localStorage.pasabantay2") else 0; g.dblclick("#inf button.go"); assert len([l for l in data(g)["log"] if not l["out"]])==n+1
+def consent():
+    with app() as (g,_):
+        go(g,"people"); g.click("[data-e=s25]"); g.uncheck("#f-consent"); g.click("#f-save")
+        go(g,"callout"); assert g.is_disabled("#y-s25")
+        go(g,"week"); sign(g,"s0"); sign(g,"s6"); assert "consent" in sign(g,"s25")
+def lead_needs_season():
+    with app() as (g,_):
+        go(g,"people"); g.click("[data-e=s0]"); g.uncheck("#f-served"); g.click("#f-save"); go(g,"week"); sign(g,"s0"); sign(g,"s4"); assert sign(g,"s25")!="","a first-season adult cannot be the shift lead"
+def roster_rules():
+    with app() as (g,_):
+        g.click("#fill"); d=data(g); w=d["weeks"]["2027-01-04"]; assert all(w[k]["who"] and w[k]["back"] and w[k]["who"]!=w[k]["back"] for k in("mon1","mon2","train","talk")),w
+        assert "Exam" in g.inner_text("#duties"); g.click("#w-mon1-swap"); w=data(g)["weeks"]["2027-01-04"]["mon1"]; assert w["who"]!="s8"
+        off=data(g)["off"].get(w["who"],{}); assert not set(off)&{"2027-01-04","2027-01-05","2027-01-06"}
+        for _ in range(5): g.click("#wnext"); g.click("#fill")
+        n={}
+        import datetime as D
+        day={"mon1":0,"mon2":3,"train":5,"talk":4}
+        for wk,o in data(g)["weeks"].items():
+            for k,x in o.items():
+                if x["who"]: m=(D.date.fromisoformat(wk)+D.timedelta(day[k])).isoformat()[:7]; n[m,x["who"]]=n.get((m,x["who"]),0)+1
+        assert max(n.values())<=2,n
+def reserve_not_rostered():
+    with app() as (g,_):
+        go(g,"people"); g.click("[data-e=s28]"); g.check("#f-reserve"); g.click("#f-save"); go(g,"week"); assert g.locator("#w-talk-who option[value=s28]").count()==0
+if __name__=="__main__": run([after_seven,forced_evacuation,crew_message_stays_true,double_tap_signin,crew_rules,birthday_boundary,signin_supervision,signin_night,hours_and_rest,consent,lead_needs_season,roster_rules,reserve_not_rostered])
