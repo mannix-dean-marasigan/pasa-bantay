@@ -3,18 +3,13 @@
 <title>Pasa-Bantay crew planner</title>
 <meta name="description" content="A volunteer planner for barangay disaster teams: weekly duties, availability, flood crews, sign-in, training and handover.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0e2a33"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0a2450"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 /* Pasa-Bantay: the river staff. Replaces everything inside the existing <style> element. */
-:root{color-scheme:light dark;
- --bg:#eef2f1;--card:#fff;--sea:#dbe7e7;--ink:#10222b;--soft:#43565f;--line:#bccacc;--edge:#687c84;
- --act:#0b5563;--on:#fff;--hot:#a8201a;--hotbg:#fbe6e3;--water:#0b5563;--new:#b86e00;
- --bank:#0e2a33;--river:#0f5c6b;--foam:#8fd3dd;--plate:#f6f9f8;--mark:#10222b;--vest:#ffd24a;
+:root{color-scheme:light;--bg:#f2f4f7;--card:#ffffff;--sea:#e6edf6;--ink:#0d1117;--soft:#343b45;--line:#b9c3cf;--edge:#56616e;--act:#0a4bab;--on:#ffffff;--hot:#b00020;--hotbg:#fff1f1;--water:#0a4bab;--new:#b85400;--bank:#0a2450;--river:#0d56b3;--foam:#a9d0ff;--plate:#ffffff;--mark:#0d1117;--vest:#ffd60a;
  --num:Bahnschrift,"DIN Alternate","Roboto Condensed",sans-serif-condensed,"Arial Narrow",system-ui,sans-serif;
  --level:9%}
-@media screen and (prefers-color-scheme:dark){:root{
- --bg:#0b171c;--card:#14262d;--sea:#1a3038;--ink:#eaf1f1;--soft:#a9bcc1;--line:#2f464f;--edge:#7a929a;
- --act:#8fd3dd;--on:#06222a;--hot:#ff9c8f;--hotbg:#3a1d1b;--water:#4fa9b8;--new:#f0b23e;--bank:#16323b}}
+@media screen{:root[data-theme=dark]{color-scheme:dark;--bg:#0e1116;--card:#1b2028;--sea:#262d38;--ink:#ffffff;--soft:#d3dae3;--line:#4a5462;--edge:#98a4b3;--act:#9ccaff;--on:#06182e;--hot:#ffb0aa;--hotbg:#43191b;--water:#7ab5ff;--new:#ffb454;--bank:#14325f;}}
 /* The coordinator's chosen alert sets the water level (staff runs 13 m to 19 m) */
 :root:has(#alert option[value=yellow]:checked){--level:22%;--alert:#f2c200}
 :root:has(#alert option[value=orange]:checked){--level:33.3%;--alert:#f08a00}
@@ -28,7 +23,7 @@ h1,h2,h3,summary{font-family:var(--num);font-weight:700;text-wrap:balance}
 h1{font-size:clamp(30px,4vw,44px);line-height:1}h2{font-size:26px;line-height:1.15}h3{font-size:20px;line-height:1.25}
 .band{padding:24px max(5vw,16px)}.in{max-width:1160px;margin:auto}.part{margin-top:40px}
 main>.band{scroll-margin-top:100vh} /* a #week link no longer scrolls past the header */
-small,.soft{color:var(--soft);font-size:14px}p.soft{max-width:75ch}
+::placeholder{color:var(--soft);opacity:1}small,.soft{color:var(--soft);font-size:15px}p.soft{max-width:75ch}
 .bad{color:var(--hot);font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.row>select{width:auto}
 #week .wk{flex-wrap:nowrap}
@@ -39,7 +34,7 @@ select,form input:not([type=checkbox]){width:100%}
 button{cursor:pointer;font-weight:600;color:var(--act);touch-action:manipulation}
 button:active{background:var(--sea)}
 button.go{background:var(--act);color:var(--on);border-color:var(--act)}button.go:active{opacity:.85}
-button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
+button:disabled,input:disabled{opacity:.65;cursor:not-allowed}
 #wprev,#wnext{width:48px;flex:none;padding:0;font-size:24px;line-height:1}
 :focus-visible{outline:3px solid var(--act);outline-offset:2px}
 header :focus-visible,#crew :focus-visible{outline-color:var(--vest)}
@@ -64,7 +59,7 @@ header .top button{background:transparent;color:#fff;border-color:var(--foam)}
  background:repeating-linear-gradient(to top,var(--mark) 0 2px,transparent 2px 8.333%) 0 0/12px 100% no-repeat,repeating-linear-gradient(to top,var(--mark) 0 3px,transparent 3px 16.667%) 0 0/24px 100% no-repeat,var(--plate)}
 .staff b{position:absolute;right:8px;margin-bottom:5px}
 .staff b:nth-of-type(1){bottom:83.3%}.staff b:nth-of-type(2){bottom:50%}.staff b:nth-of-type(3){bottom:33.3%}
-.staff i{position:absolute;inset:auto 0 0;height:var(--level);background:#0f5c6b55;border-top:3px solid var(--river);transition:height .9s cubic-bezier(.3,0,.2,1)}
+.staff i{position:absolute;inset:auto 0 0;height:var(--level);background:#0d56b355;border-top:3px solid var(--river);transition:height .9s cubic-bezier(.3,0,.2,1)}
 .staffnote{font-size:14px;margin-top:8px}
 
 /* Navigation */
@@ -151,7 +146,7 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
 #attn{background:var(--card);border-left:6px solid var(--act);padding:16px}#attn:has(.bad){border-color:var(--hot)}#attn ul{margin-top:4px}
 #attn li{padding:0}#attn li button{flex:1;display:flex;justify-content:space-between;gap:12px;text-align:left;border:0;background:none;padding:10px 0;color:var(--ink);border-radius:0}#attn li button::after{content:"\203A";font-size:24px;line-height:1;color:var(--act)}#attn li button.bad{color:var(--hot)}#attn li span{padding:12px 0}
 #subnav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 24px}
-.days{overflow-x:auto;grid-template-columns:repeat(7,minmax(max(44px,3.1em),1fr))}.days .past{opacity:.6}.days .now{box-shadow:inset 0 4px var(--new)}
+.days{overflow-x:auto;grid-template-columns:repeat(7,minmax(max(44px,3.1em),1fr))}.days .past{background:var(--sea)}.days .now{box-shadow:inset 0 4px var(--new)}
 .posts div{align-items:center;min-height:52px}.posts div>b{margin-left:auto}#crew button{background:transparent;color:#fff;border-color:var(--foam);min-height:44px}#crew .bad{color:var(--vest)}
 #bar{position:sticky;bottom:12px;z-index:4;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bank);color:#fff;border:1.5px solid var(--foam);border-radius:8px;padding:8px 8px 8px 16px;margin-top:12px;font-weight:600}
 #undobar{position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:20px;display:flex;gap:16px;align-items:center;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 16px}
@@ -172,14 +167,14 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
  header.band{padding:8px 16px 14px}
  header .top{gap:2px 8px;padding-right:68px}header h1{font-size:25px}
  header .top p:not(.staffnote){display:none}header .top .row{order:0}
- .staffnote{font-size:13px;line-height:1.3}#lang,#install{font-size:14px;padding:4px 10px}
+ .staffnote{font-size:14px;line-height:1.3}#lang,#install{font-size:14px;padding:4px 10px}
  .staff{width:56px;right:16px;font-size:14px}.staff b{right:6px;margin-bottom:1px}
  header::before{background-size:72px 3px,auto}
- #strip{padding:4px 16px;font-size:13px;line-height:1.25}#strip button{padding:4px 10px}
+ #strip{padding:4px 16px;font-size:14px;line-height:1.25}#strip button{padding:4px 10px}
 
  /* Tab bar: icon over one-line label */
- nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:2px 0 4px;border-top-width:3px;font-size:12px;letter-spacing:-.01em;white-space:nowrap}
- nav button[aria-current=page]{font-weight:700;color:var(--act);background:none}
+ nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:2px 0 4px;border-top-width:3px;font-size:12px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+ nav button[aria-current=page]{font-weight:800;color:var(--act);background:var(--sea)}
  nav button::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;pointer-events:none}
  nav [data-v=week]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M4 5h16v15H4zM4 10h16M8 2v5M16 2v5'/%3E%3C/svg%3E")}
  nav [data-v=callout]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M5 11l7-7 7 7M2 16q2.5-3 5 0t5 0 5 0 5 0M2 21q2.5-3 5 0t5 0 5 0 5 0'/%3E%3C/svg%3E")}
@@ -195,7 +190,7 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
  .duty{position:relative;gap:6px 20px;padding:8px 12px 12px}
  .duty>div:first-child{font-size:16px;line-height:1.25;min-height:44px;padding-right:84px;display:flex;align-items:center}
  .duty>.c{position:absolute;top:8px;right:12px;min-height:44px;gap:8px}
- .duty>label:not(.c){font-size:13px;gap:2px}.duty>label:nth-of-type(2)::before{left:-20px;width:20px;bottom:21px}
+ .duty>label:not(.c){font-size:14px;gap:2px}.duty>label:nth-of-type(2)::before{left:-20px;width:20px;bottom:21px}
  .duty .st{font-size:15px;line-height:1.3}
  .days{margin:12px -16px;border-radius:0;grid-template-columns:repeat(7,minmax(0,1fr))}.days div{padding:8px 0;font-size:12px}.days b{font-size:26px}
  .cal{margin:10px -8px 0;gap:3px;grid-template-columns:62px repeat(7,minmax(0,1fr))}
@@ -203,7 +198,7 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
  /* Flood */
  .two{gap:16px}#acts{padding:12px 16px}
  #p-who .row{flex-wrap:nowrap;justify-content:space-between}#clear{flex:none}
- .chips{gap:6px;margin:12px 0}.chips button{padding:6px 10px;line-height:1.2}.chips button small{font-size:13px}
+ .chips{gap:6px;margin:12px 0}.chips button{padding:6px 10px;line-height:1.2}.chips button small{font-size:14px;color:inherit}
  .chips.s{grid-template-columns:repeat(3,minmax(0,1fr))}.chips.s button{padding:4px 8px;font-size:15px;overflow-wrap:anywhere}
  #bar{bottom:calc(64px + env(safe-area-inset-bottom));padding:5px 5px 5px 14px;font-size:15px;line-height:1.2}#see,.posts button{flex:none;white-space:nowrap}
  #who{margin-bottom:-168px}#bar{margin-top:180px} /* net gap 12px; stops the bar rising over the step 2 heading */
@@ -212,7 +207,7 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
 
  /* People: five tabs on one line */
  #subnav{display:grid;grid-template-columns:repeat(5,minmax(44px,auto));gap:0;margin:8px -16px 12px;border-bottom:1px solid var(--line)}
- #subnav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--soft);padding:4px 1px;font-size:13px;line-height:1.15}
+ #subnav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--soft);padding:4px 1px;font-size:14px;line-height:1.15}
  #subnav [aria-pressed=true]{border-color:var(--act);color:var(--act);font-weight:700}
  #d-team>.row{margin:8px 0 4px!important}#d-team>details{margin-top:0;border:0}
  #tbl tr{grid-template-columns:auto 1fr auto;gap:0 8px;padding:8px 0}
@@ -223,7 +218,7 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
 
  /* Papers: three across; what is missing stands out, what is done goes quiet */
  #plist li{padding:8px 0}#plist li>.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%}
- #plist button{padding:3px 4px;font-size:13px;line-height:1.15;border:1.5px dashed var(--edge)}
+ #plist button{padding:3px 4px;font-size:14px;line-height:1.15;border:1.5px dashed var(--edge)}
  #plist [aria-pressed=true]{background:var(--sea);color:var(--ink);border:1.5px solid transparent;font-weight:400}
 
  /* Forms: short fields in pairs */
@@ -285,7 +280,7 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
 <form id="hf"><label>Leaver<select id="h-from"></select></label><label>Successor<select id="h-to"></select></label><div class="row"><button class="go">Start handover</button><span id="h-msg" class="soft" role="status"></span></div></form><div id="hands"></div></div><div id="d-skill" hidden><h3>Skills and refreshers</h3><p class="soft">Ask the trainer how long each skill stays current. The app warns you, but does not change who may serve.</p><ul class="list" id="sdue"></ul>
 <form id="sf"><label>Person<select id="s-p"></select></label><label>Skill<select id="s-k"></select></label><label>Date trained<input id="s-d" type="date" required></label><label>Refresh after (months)<input id="s-m" type="number" min="1" max="60" value="12" required></label><label>Trainer or assessor<input id="s-by" maxlength="60" autocomplete="off"></label><div class="row"><button class="go">Save skill</button></div></form>
 <div id="slist"></div></div><div id="d-paper" hidden><h3>Volunteer papers</h3><p class="soft">Ticks only. Do not store scans or ID numbers here. Ask the barangay which papers it needs.</p><p id="psum" style="margin-top:8px"></p><ul class="list" id="plist"></ul></div><div id="d-back" hidden><h3>Data backup</h3><p class="soft" style="max-width:65ch">Data stays in this browser only and is not locked or encrypted. To hand over to the next coordinator, save a backup, send it privately, and have them load it. Keep a printed roster at the barangay hall.</p>
-<div class="row" style="margin-top:8px"><button class="go" id="bfile">Save backup file</button><button id="install" hidden>Install this app</button><button id="bcopy">Copy backup</button><label style="display:flex;align-items:center;gap:8px">Load a backup file<input id="bin" type="file" accept=".json,application/json"></label></div>
+<div class="row" style="margin-top:8px"><button class="go" id="bfile">Save backup file</button><button id="theme">Use dark colours</button><button id="install" hidden>Install this app</button><button id="bcopy">Copy backup</button><label style="display:flex;align-items:center;gap:8px">Load a backup file<input id="bin" type="file" accept=".json,application/json"></label></div>
 <textarea id="bk" aria-label="Backup text" placeholder="Or paste a backup here"></textarea><div class="row" style="margin-top:8px"><button id="bload">Load pasted backup</button><button id="bprint">Print roster</button><button id="bsample">Reset to sample team</button><button id="bempty">Start with an empty team</button></div><p id="bmsg" class="soft" role="status"></p></div>
 </div></section>
 

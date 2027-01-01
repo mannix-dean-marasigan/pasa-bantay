@@ -265,7 +265,7 @@ const open_=(v,s,to)=>{view(v);if(s)sub(s);try{history[/^#(?!week)/.test(locatio
 $("todo").onclick=e=>{const b=e.target.closest("button");if(b)open_(b.dataset.v,b.dataset.s,b.dataset.to)};
 $("subnav").onclick=e=>{const s=e.target.dataset.s;if(s)sub(s)};$("see").onclick=()=>{if(S.flood.alert!=="forced"&&$("tpl").value!=="crew"){$("tpl").value="crew";draft()}$("p-crew").scrollIntoView();$("cname").focus({preventScroll:true})};
 document.querySelector("nav").onclick=e=>{const v=e.target.dataset.v;if(v){view(v);scrollTo(0,0);try{history[/^#(?!week)/.test(location.hash)?"replaceState":"pushState"](null,"","#"+v)}catch(x){}}};addEventListener("hashchange",()=>view(location.hash.slice(1)));
-$("lang").onclick=()=>{L=L==="en"?"fil":"en";note=null;try{localStorage.setItem("pasabantay-lang",L)}catch(e){}statics();draw();draft()};
+$("lang").onclick=()=>{L=L==="en"?"fil":"en";note=null;try{localStorage.setItem("pasabantay-lang",L)}catch(e){}statics();theme(isDark());draw();draft()};
 const copy=async(t,b)=>{const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent=T("Copied")}catch(e){b.textContent=T("Select the text and copy it")}setTimeout(()=>b.textContent=o,2200)};
 const print_=h=>{$("paper").innerHTML=h;print()};
 const shiftWeek=n=>{note=null;week=plus(week,n);$("wmsg").textContent="";draw()};$("wprev").onclick=()=>shiftWeek(-7);$("wnext").onclick=()=>shiftWeek(7);
@@ -321,11 +321,13 @@ $("bload").onclick=()=>load($("bk").value);$("bin").onchange=async e=>{const f=e
 $("bsample").onclick=()=>twice("sample",()=>replace(sample(),T("Sample team restored.")),"Reset to sample team");const fresh=()=>{const o=clean({people:[]});o.saved=Date.now();replace(o,T("Empty team ready."));open_("people","team","d-add")};
 $("bempty").onclick=()=>twice("empty",fresh,"Start with an empty team");let own=0;$("own").onclick=e=>{if(Date.now()-own<5e3){own=0;e.target.textContent=T("Start my own team");fresh()}else{own=Date.now();e.target.textContent=T("Tap again to clear the sample");setTimeout(()=>e.target.textContent=T("Start my own team"),5e3)}};
 $("newflood").onclick=()=>{undoable(()=>{S.flood={alert:"none",done:{}};S.yes={}});$("tpl").value="standby";draft();scrollTo(0,0)};
+const theme=d=>{document.documentElement.dataset.theme=d?"dark":"light";$("theme").textContent=T(d?"Use bright colours":"Use dark colours")},isDark=()=>document.documentElement.dataset.theme==="dark";
+$("theme").onclick=()=>{theme(!isDark());try{localStorage.setItem("pasabantay-theme",isDark()?"dark":"light")}catch(e){}};
 let prompt_=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("install").hidden=false});$("install").onclick=async()=>{if(prompt_){prompt_.prompt();prompt_=null;$("install").hidden=true}};
 if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 const tick=()=>{if(document.hidden)return;chrome_();if(cur==="week"&&!$("inf").contains(document.activeElement)){const i=document.activeElement?.id;drawTodo();drawDuty();if(i&&document.activeElement===document.body)$(i)?.focus({preventScroll:true})}};
 setInterval(tick,6e4);document.addEventListener("visibilitychange",tick);
 function fields(){setSel("f-job",opts(JOB));setSel("f-second",ESS.map(k=>`<option value="${k}">${esc(T(JOB[k]))}</option>`).join(""));setSel("f-third",`<option value="">${esc(T("None"))}</option><option value="aid">${esc(T("First aid"))}</option><option value="evac">${esc(T("Evacuation"))}</option>`)}
 const today=iso(new Date());["of-a","of-b","s-d","d-d"].forEach(i=>$(i).value=today);$("r-m").value=today.slice(0,7);
-statics();sub("team");view(location.hash.slice(1));draft();
+statics();{let d=false;try{d=localStorage.getItem("pasabantay-theme")==="dark"}catch(e){}theme(d)}sub("team");view(location.hash.slice(1));draft();
 }

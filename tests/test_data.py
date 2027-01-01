@@ -47,6 +47,10 @@ def papers_do_not_jump():
 def copy_needs_place():
     with app() as (g,_):
         go(g,"callout"); g.click("#see"); g.click("#mcopy"); assert "brackets" in g.inner_text("#m-m"); m=g.input_value("#msg"); assert "PROPOSED" in m; g.fill("#msg",m.replace("[place] by [time]","the hall by 1 pm")); g.click("#mcopy"); assert g.inner_text("#m-m")==""
+def colours():
+    with app(color_scheme="dark") as (g,_):
+        bg="getComputedStyle(document.body).backgroundColor"; assert g.evaluate(bg)=="rgb(242, 244, 247)","bright by default, even on a phone in dark mode"
+        go(g,"people"); opened(g,"back"); g.click("#theme"); g.reload(); assert g.evaluate(bg)=="rgb(14, 17, 22)","the choice is remembered"
 def not_free_range():
     with app() as (g,_):
         opened(g); g.click("#of button"); assert "Choose" in g.inner_text("#of-m"); g.select_option("#of-p","s20"); g.fill("#of-a","2027-01-06"); g.fill("#of-b","2027-01-08"); g.click("#of button"); assert len(data(g)["off"]["s20"])==3; g.select_option("#of-r","free"); g.click("#of button"); assert not data(g)["off"].get("s20")
@@ -80,4 +84,4 @@ def offline():
     srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),Q); threading.Thread(target=srv.serve_forever,daemon=True).start()
     with app(url=f"http://localhost:{srv.server_port}/") as (g,_):
         g.evaluate("navigator.serviceWorker.ready.then(()=>1)"); g.reload(); g.click("#fill"); srv.shutdown(); srv.server_close(); g.context.set_offline(True); g.reload(); assert g.locator("#w-talk-who").input_value(),"saved duty must survive offline"
-if __name__=="__main__": run([own_team_undo,double_tap_signout,back_button,papers_do_not_jump,copy_needs_place,undo_everything,own_team,not_free_range,old_backup,bad_backups,round_trip,delete_undo,records,handover,filipino,phone_width,offline])
+if __name__=="__main__": run([colours,own_team_undo,double_tap_signout,back_button,papers_do_not_jump,copy_needs_place,undo_everything,own_team,not_free_range,old_backup,bad_backups,round_trip,delete_undo,records,handover,filipino,phone_width,offline])

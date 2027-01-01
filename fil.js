@@ -327,6 +327,8 @@ window.PB_FIL={
  "Undo": "Ibalik",
  "Up to date": "May bisa pa",
  "Use a birth month like 2009-08.": "Gamitin ang ganitong buwan ng kapanganakan: 2009-08.",
+ "Use bright colours": "Gamitin ang maliwanag na kulay",
+ "Use dark colours": "Gamitin ang madilim na kulay",
  "Views": "Mga pahina",
  "Volunteer papers": "Papeles ng boluntaryo",
  "Volunteer report: {m}": "Ulat ng boluntaryo: {m}",
