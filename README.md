@@ -6,11 +6,11 @@
 
 ## What it does
 - **This week:** what needs attention today, who is on duty, weekly duties with backups and swaps, and who is free
-- **Flood:** official alert, replies, a proposed crew, ready-to-send messages and a checklist
+- **Flood:** four steps (alert, replies, crew, message) and a checklist
 - **People:** team list, handovers, skills and refreshers, volunteer papers, and data backup
 - **Turning 18:** who becomes an adult and when, and who to invite to training
 - **Records:** drills, monthly report and service record
-- English and Filipino. The Filipino text still needs a fluent speaker's check.
+- Settings: four colours, bright or dark screen, English or Filipino. The Filipino text still needs a fluent speaker's check.
 
 ## Safety rules in the code
 1. Adult posts start the month after a person turns 18, and only with training.
@@ -20,7 +20,7 @@
 5. During a forced evacuation the app proposes no crew.
 6. The app only proposes. The barangay's disaster lead decides.
 
-It receives no live warnings. The water in the header shows the alert the user picked, not the real river.
+It receives no live warnings. The water on the Flood page shows the alert the user picked, not the real river.
 
 ## Privacy
 Data stays in the browser and is not encrypted. Use codes instead of names where possible, and birth months only. **Never commit a real team's backup file here.**

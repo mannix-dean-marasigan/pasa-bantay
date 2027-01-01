@@ -1,7 +1,7 @@
 """Safety rules: ages, training, consent, supervision, hours and rest. Sample ids: s0-s2 leads, s6-s7 first-aiders, s18-s29 under 18."""
 import json
 from common import *
-def clear(g): go(g,"callout"); g.click("#clear")
+def clear(g): st(g,2); g.click("#clear")
 def no(g): return g.locator("#posts .no").count()
 def tap(g,i,n=1):
     for _ in range(n): g.click(f"#y-{i}")
@@ -11,7 +11,7 @@ def crew_rules():
         tap(g,"s0"); tap(g,"s6"); assert no(g)==3,"two adults on the day shift allow one minor"
         clear(g)
         for i in("s0","s1","s6","s7"): tap(g,i,2)
-        t=g.inner_text("#posts").replace("\n"," "); assert "Shift lead, night Empty" in t,t
+        g.click("#st-3"); t=g.inner_text("#posts").replace("\n"," "); assert "Shift lead, night Empty" in t,t
         clear(g); [tap(g,f"s{i}") for i in range(30) if g.is_enabled(f"#y-s{i}")]; assert no(g)==0 and "Lean" in g.inner_text("#cname"),g.inner_text("#crew")
         go(g,"people"); g.click("[data-e=s2]"); g.select_option("#f-third","evac"); g.click("#f-save"); go(g,"callout"); assert "Full" in g.inner_text("#cname") and g.locator("#posts > div").count()==14
 def birthday_boundary():
@@ -40,15 +40,15 @@ def after_seven():
         sign(g,"s0"); sign(g,"s6"); sign(g,"s25"); g.clock.set_fixed_time("2027-01-06T19:01:00"); g.reload(); assert "7 p.m." in g.inner_text("#onduty") and "Zed" in g.inner_text("#todo")
 def forced_evacuation():
     with app() as (g,_):
-        sign(g,"s0"); sign(g,"s6"); go(g,"callout"); g.select_option("#alert","forced"); assert g.inner_text("#posts")=="" and "send no one" in g.inner_text("#cname")
+        sign(g,"s0"); sign(g,"s6"); st(g,1); g.click("#al-forced"); assert g.inner_text("#posts")=="" and "send no one" in g.inner_text("#cname")
         assert g.locator("#tpl option[value=crew]").count()==0 and "FORCED" in g.input_value("#msg"); go(g,"week"); assert "no under-18" in sign(g,"s25")
 def crew_message_stays_true():
     with app() as (g,_):
-        go(g,"callout"); g.select_option("#alert","red"); m=g.input_value("#msg"); assert "PROPOSED CREW" in m; g.fill("#msg",m.replace("[place] by [time]","the hall by 1 p.m.")); g.click("#y-s20"); assert g.input_value("#msg").endswith("the hall by 1 p.m..")
+        st(g,1); g.click("#al-red"); st(g,4); m=g.input_value("#msg"); assert "PROPOSED CREW" in m; g.fill("#msg",m.replace("[place] by [time]","the hall by 1 p.m.")); st(g,2); g.click("#y-s20"); assert g.input_value("#msg").endswith("the hall by 1 p.m..")
         g.click("#clear"); assert "NOT COMPLETE" in g.input_value("#msg") and "Ana" not in g.input_value("#msg"); g.click("#undo"); assert "PROPOSED CREW" in g.input_value("#msg")
 def double_tap_signin():
     with app() as (g,_):
-        g.click("#d-in summary"); g.select_option("#in-p","s0"); n=len([l for l in (data(g) or {"log":[]})["log"] if not l["out"]]) if g.evaluate("!!localStorage.pasabantay2") else 0; g.dblclick("#inf button.go"); assert len([l for l in data(g)["log"] if not l["out"]])==n+1
+        wk(g,"on"); g.click("#b-in"); g.select_option("#in-p","s0"); n=len([l for l in (data(g) or {"log":[]})["log"] if not l["out"]]) if g.evaluate("!!localStorage.pasabantay2") else 0; g.dblclick("#inf button.go"); assert len([l for l in data(g)["log"] if not l["out"]])==n+1
 def consent():
     with app() as (g,_):
         go(g,"people"); g.click("[data-e=s25]"); g.uncheck("#f-consent"); g.click("#f-save")
@@ -59,7 +59,7 @@ def lead_needs_season():
         go(g,"people"); g.click("[data-e=s0]"); g.uncheck("#f-served"); g.click("#f-save"); go(g,"week"); sign(g,"s0"); sign(g,"s4"); assert sign(g,"s25")!="","a first-season adult cannot be the shift lead"
 def roster_rules():
     with app() as (g,_):
-        g.click("#fill"); d=data(g); w=d["weeks"]["2027-01-04"]; assert all(w[k]["who"] and w[k]["back"] and w[k]["who"]!=w[k]["back"] for k in("mon1","mon2","train","talk")),w
+        fill(g); d=data(g); w=d["weeks"]["2027-01-04"]; assert all(w[k]["who"] and w[k]["back"] and w[k]["who"]!=w[k]["back"] for k in("mon1","mon2","train","talk")),w
         assert "Exam" in g.inner_text("#duties"); g.click("#w-mon1-swap"); w=data(g)["weeks"]["2027-01-04"]["mon1"]; assert w["who"]!="s8"
         off=data(g)["off"].get(w["who"],{}); assert not set(off)&{"2027-01-04","2027-01-05","2027-01-06"}
         for _ in range(5): g.click("#wnext"); g.click("#fill")
@@ -72,5 +72,14 @@ def roster_rules():
         assert max(n.values())<=2,n
 def reserve_not_rostered():
     with app() as (g,_):
-        go(g,"people"); g.click("[data-e=s28]"); g.check("#f-reserve"); g.click("#f-save"); go(g,"week"); assert g.locator("#w-talk-who option[value=s28]").count()==0
-if __name__=="__main__": run([after_seven,forced_evacuation,crew_message_stays_true,double_tap_signin,crew_rules,birthday_boundary,signin_supervision,signin_night,hours_and_rest,consent,lead_needs_season,roster_rules,reserve_not_rostered])
+        go(g,"people"); g.click("[data-e=s28]"); g.check("#f-reserve"); g.click("#f-save"); wk(g,"duty"); g.click("#w-talk-who"); assert g.locator("#pk-l [data-to=s27]").count()==1 and g.locator("#pk-l [data-to=s28]").count()==0
+def picker():
+    with app() as (g,_):
+        go(g,"people"); g.click("[data-e=s25]"); g.uncheck("#f-consent"); g.click("#f-save"); wk(g,"duty"); g.click("#w-mon1-who")
+        assert g.is_disabled("#pk-l [data-to=s25]"),"no consent, no duty"; assert g.is_disabled("#pk-l [data-to=s21]"),"already the backup"; assert "Exam" in g.inner_text("#pk-l [data-to=s8]")
+        g.fill("#pk-q","carla"); assert g.locator("#pk-l [data-to]:visible").count()<=2; g.click("#pk-l [data-to=s2]"); assert data(g)["weeks"]["2027-01-04"]["mon1"]["who"]=="s2" and g.locator("dialog[open]").count()==0
+def flood_steps():
+    with app() as (g,_):
+        go(g,"callout"); g.click("#al-orange"); g.click("#next"); assert g.is_visible("#p-who") and g.is_hidden("#p-alert"); g.click("#next"); assert g.is_visible("#p-crew"); g.click("#next"); assert "PROPOSED" in g.input_value("#msg") and g.is_hidden("#bar")
+        g.click("#st-1"); g.click("#al-forced"); g.click("#next"); assert g.is_visible("#p-msg") and "FORCED" in g.input_value("#msg"),"a forced evacuation goes straight to its message"
+if __name__=="__main__": run([picker,flood_steps,after_seven,forced_evacuation,crew_message_stays_true,double_tap_signin,crew_rules,birthday_boundary,signin_supervision,signin_night,hours_and_rest,consent,lead_needs_season,roster_rules,reserve_not_rostered])

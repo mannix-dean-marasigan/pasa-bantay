@@ -105,6 +105,7 @@ let cur="week",note=null,S=null,gone=null,edit=null,week=monday(new Date()),pick
 try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 S??=sample();
 const save=(keep)=>{if(!keep)gone=null;try{localStorage.setItem(KEY,JSON.stringify(S));saveOK=true}catch(e){saveOK=false}};
+const av=p=>p?`<i class="av" aria-hidden="true">${esc([...p.name][0]?.toUpperCase()??"?")}</i>`:`<i class="av none" aria-hidden="true">?</i>`;
 const who=i=>S.people.find(p=>p.id===i),nm=i=>who(i)?.name??T("Former member");
 const names=f=>S.people.filter(f).sort((a,b)=>a.name.localeCompare(b.name)),pOpts=(a,none)=>(none?`<option value="">${esc(T(none))}</option>`:"")+a.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
 const setSel=(id,html)=>{const e=$(id),v=e.value;e.innerHTML=html;if([...e.options].some(o=>o.value===v))e.value=v};
@@ -112,16 +113,17 @@ const setSel=(id,html)=>{const e=$(id),v=e.value;e.innerHTML=html;if([...e.optio
 // ---- weekly duties ----
 const offOn=(i,d)=>S.off[i]?.[d],dutyDays=(w,k)=>DUTY[k].days.map(n=>plus(w,n)),clash=(w,k,i)=>dutyDays(w,k).find(d=>offOn(i,d));
 const monthLoad=(i,w,skip)=>Object.entries(S.weeks).reduce((n,[x,o])=>n+Object.entries(o).filter(([k,y])=>y.who===i&&!(x===w&&k===skip)&&plus(x,DUTY[k].days[0]).slice(0,7)===plus(w,DUTY[skip].days[0]).slice(0,7)).length,0);
-function pick(w,k,exclude=[],backup=false){const used=new Set(exclude);Object.entries(S.weeks[w]??{}).forEach(([j,y])=>{if(j!==k){used.add(y.who);used.add(y.back)}});
-  const ok=S.people.filter(p=>!p.reserve&&!used.has(p.id)&&!need(p,ym(w))&&!clash(w,k,p.id)&&(backup||monthLoad(p.id,w,k)<MAX_DUTY));
-  return ok.map(p=>[p,monthLoad(p.id,w,k)]).sort((a,b)=>FIT[k](b[0])-FIT[k](a[0])||a[1]-b[1]||a[0].name.localeCompare(b[0].name))[0]?.[0].id??""}
+const busyIn=(w,k)=>{const u=new Set();Object.entries(S.weeks[w]??{}).forEach(([j,y])=>{if(j!==k){u.add(y.who);u.add(y.back)}});return u};
+function ranked(w,k,exclude=[],backup=false){const used=busyIn(w,k);exclude.forEach(i=>used.add(i));
+  return S.people.filter(p=>!p.reserve&&!used.has(p.id)&&!need(p,ym(w))&&!clash(w,k,p.id)&&(backup||monthLoad(p.id,w,k)<MAX_DUTY)).map(p=>[p,monthLoad(p.id,w,k)]).sort((a,b)=>FIT[k](b[0])-FIT[k](a[0])||a[1]-b[1]||a[0].name.localeCompare(b[0].name)).map(x=>x[0])}
+const pick=(...a)=>ranked(...a)[0]?.id??"";
 const slot=(w,k)=>(S.weeks[w]??={})[k]??={who:"",back:"",done:false};
 function fill(){let miss=[];for(const k in DUTY){const d=slot(week,k);if(d.done)continue;if(!d.who)d.who=pick(week,k,[d.back]);if(d.who&&!d.back)d.back=pick(week,k,[d.who],true);if(!d.who)miss.push(T(DUTY[k].n))}
   return miss.length?T("No one is free for: {x}. Leave it empty this week.",{x:miss.join("; ")}):T("Duties filled. Change any name you like.")}
 function swap(k){const d=slot(week,k),old=d.who;if(d.back&&!clash(week,k,d.back)&&monthLoad(d.back,week,k)<MAX_DUTY){d.who=d.back;d.back=pick(week,k,[d.who,old],true)}else{d.who=pick(week,k,[old,d.back]);if(d.who&&(!d.back||clash(week,k,d.back)))d.back=pick(week,k,[d.who,old],true)}
   return d.who?T("{a} now has this duty.",{a:nm(d.who)}):T("No one is free for: {x}. Leave it empty this week.",{x:T(DUTY[k].n)})}
 function drawWeek(){const end=plus(week,6);$("wtitle").textContent=(week===monday(new Date())?T("This week")+": ":"")+short(week)+" – "+short(end);
-  const ps=names(p=>!p.reserve),today0=iso(new Date());
+  const today0=iso(new Date());
   $("duties").innerHTML=Object.keys(DUTY).map((k,i)=>{const d=S.weeks[week]?.[k]??{},c=d.who&&clash(week,k,d.who),b=d.back&&clash(week,k,d.back),out=[];
     if(!d.who)out.push(`<span class="bad">${esc(T("No one assigned"))}</span>`);
     if(c)out.push(`<span class="bad">${esc(T("{a} is not free on {d}: {r}.",{a:nm(d.who),d:wd(c),r:T(WHY[offOn(d.who,c)][0])}))}</span>`);
@@ -129,13 +131,21 @@ function drawWeek(){const end=plus(week,6);$("wtitle").textContent=(week===monda
     if(d.who&&d.who===d.back)out.push(`<span class="bad">${esc(T("The backup must be a different person."))}</span>`);
     if(b)out.push(`<span class="bad">${esc(T("Backup {a} is not free on {d}.",{a:nm(d.back),d:wd(b)}))}</span>`);
     if(d.who&&monthLoad(d.who,week,k)>=MAX_DUTY)out.push(`<span class="bad">${esc(T("{a} already has two duties this month.",{a:nm(d.who)}))}</span>`);
-    const sel=(r,l)=>`<label>${esc(T(l))}<select id="w-${k}-${r}" data-k="${k}" data-r="${r}"><option value="">${esc(T("No one"))}</option>${ps.map(p=>`<option value="${p.id}"${d[r]===p.id?" selected":""}>${esc(p.name)}</option>`).join("")}</select></label>`;
-    return`<div class="duty"><div><b>${i+1}. ${esc(T(DUTY[k].n))}</b></div>${sel("who","Person")}${sel("back","Backup")}<label class="c"><input type="checkbox" id="w-${k}-done" data-k="${k}" data-r="done"${d.done?" checked":""}${d.who?"":" disabled"}><span>${esc(T("Done"))}</span></label>${note?.k===k&&note.w===week?`<div class="st ok" role="status">${esc(note.m)}</div>`:""}${out.length?`<div class="st row">${out.join(" ")}${d.who&&(c||monthLoad(d.who,week,k)>=MAX_DUTY)?`<button id="w-${k}-swap" data-swap="${k}">${esc(T("Find a swap"))}</button>`:""}</div>`:""}</div>`}).join("");
+    const per=(r,l)=>{const p=who(d[r]);return`<button class="per" id="w-${k}-${r}" data-pick="${k}" data-r="${r}" aria-label="${esc(T(l))}: ${esc(p?p.name:T("No one"))}">${av(p)}<span><small>${esc(T(l))}</small>${esc(p?p.name:T("Choose"))}</span></button>`},[t1,...t2]=T(DUTY[k].n).split(", ");
+    return`<div class="card duty"><div class="dh"><div><b>${esc(t1)}</b><small>${esc(t2.join(", "))}</small></div><label class="c"><input type="checkbox" id="w-${k}-done" data-k="${k}" data-r="done"${d.done?" checked":""}${d.who?"":" disabled"}><span>${esc(T("Done"))}</span></label></div><div class="pair">${per("who","Person")}${per("back","Backup")}</div>${note?.k===k&&note.w===week?`<div class="ok" role="status">${esc(note.m)}</div>`:""}${out.map(x=>`<div>${x}</div>`).join("")}${d.who&&(c||monthLoad(d.who,week,k)>=MAX_DUTY)?`<button id="w-${k}-swap" data-swap="${k}" style="width:100%">${esc(T("Find a swap"))}</button>`:""}</div>`}).join("");
   $("days").innerHTML=[...Array(DAYS)].map((_,n)=>{const d=plus(week,n),m=ym(d),free=S.people.filter(p=>!offOn(p.id,d)),r=best(free,Object.fromEntries(free.map(p=>[p.id,"both"])),m),a=free.filter(p=>isAdult(p,m)&&p.trained&&!need(p,m)).length;
     return`<div class="${r.ok?"":"thin"}${d<today0?" past":d===today0?" now":""}"${d===today0?' aria-current="date"':""}>${wd(d)} ${day(d).getDate()}<b>${a}</b>${r.ok?esc(T(r.c)):`<span class="bad">${esc(T("No safe crew"))}</span>`}</div>`}).join("");
   setSel("of-p",`<option value="">${esc(T("Choose a person"))}</option><option value="*minors">${esc(T("Everyone under 18"))}</option>`+pOpts(names(()=>true)));setSel("of-r",opts(WHY,x=>x[0])+`<option value="free">${esc(T("Free again"))}</option>`);
   $("cal").innerHTML=`<span></span>${[...Array(DAYS)].map((_,n)=>`<span class="h">${wd(plus(week,n))}</span>`).join("")}`+names(()=>true).map(p=>`<span>${esc(p.name)}</span>`+[...Array(DAYS)].map((_,n)=>{const d=plus(week,n),r=offOn(p.id,d);return`<button id="c-${p.id}-${n}" data-p="${p.id}" data-d="${d}" class="${r?"x":""}" aria-label="${esc(p.name)}, ${wd(d)}: ${esc(T(r?WHY[r][0]:"Free"))}">${r?WHY[r][1]:""}</button>`}).join("")).join("");
+  const w0=monday(new Date());$("tduty").innerHTML=Object.keys(DUTY).filter(k=>dutyDays(w0,k).includes(today0)).map(k=>{const d=S.weeks[w0]?.[k]??{},p=who(d.who),bad=!p||offOn(d.who,today0);return`<li>${av(p)}<span><b>${esc(T(DUTY[k].n).split(", ")[0])}</b><small class="${bad?"bad":""}">${esc(!p?T("No one assigned"):bad?p.name+": "+T(WHY[offOn(d.who,today0)][0]):p.name+(d.back?" · "+T("Backup")+": "+nm(d.back):""))}</small></span>${p?`<label class="c"><input type="checkbox" id="td-${k}" data-k="${k}"${d.done?" checked":""}><span>${esc(T("Done"))}</span></label>`:`<button data-k="${k}" id="ta-${k}">${esc(T("Assign"))}</button>`}</li>`}).join("")||`<li>${esc(T("No duty today"))}</li>`;
   drawTodo();drawDuty()}
+let pk=null;
+function drawPick(){const{k,r}=pk,q=$("pk-q").value.toLowerCase(),d=slot(week,k),other=d[r==="who"?"back":"who"],used=busyIn(week,k),fit=ranked(week,k,[other],r==="back"),ok=new Set(fit.map(p=>p.id)),f=p=>p.name.toLowerCase().includes(q);
+  const why=p=>{const c=clash(week,k,p.id);return need(p,ym(week))?T("Needs parental consent"):p.id===other?T("Already in this duty"):used.has(p.id)?T("Has another duty this week"):c?T("{r} on {d}",{r:T(WHY[offOn(p.id,c)][0]),d:wd(c)}):T("Already has two duties this month")};
+  const row=(p,t,bad)=>`<li class="tap"><button data-to="${p.id}"${need(p,ym(week))||p.id===other?" disabled":""}>${av(p)}<span><b>${esc(p.name)}</b><small class="${bad?"bad":""}">${esc(t)}</small></span>${d[r]===p.id?`<b class="ok">${esc(T("Chosen"))}</b>`:""}</button></li>`,job=p=>T(JOB[p.job]),box=(t,a)=>a.length?`<h3>${esc(T(t))}</h3><ul class="list">${a.join("")}</ul>`:"";
+  const top=q?[]:fit.slice(0,3),rest=fit.filter(p=>!top.includes(p)&&f(p)),no=names(p=>!p.reserve&&!ok.has(p.id)&&f(p));
+  $("pk-l").innerHTML=box("Suggested",top.map(p=>row(p,job(p))))+box("Also free",rest.map(p=>row(p,job(p))))+box("Not free or already busy",no.map(p=>row(p,why(p),1)))+(d[r]?`<button class="txt danger" data-to="" style="width:100%;margin-top:12px">${esc(T("Leave it empty"))}</button>`:"")+(!top.length&&!rest.length&&!no.length?`<p class="soft" style="margin-top:16px">${esc(T("No one found."))}</p>`:"")}
+function openPick(k,r){pk={k,r};$("pk-q").value="";$("d-pick-t").textContent=T(r==="who"?"Who takes this duty?":"Who is the backup?");drawPick();sheet("d-pick")}
 
 // ---- sign-in ----
 const on=()=>S.log.filter(l=>!l.out),isNight=t=>{const h=new Date(t).getHours();return h<DAWN||h>=DUSK};
@@ -159,12 +169,12 @@ const exposed=()=>on().some(l=>l.act==="flood"&&who(l.p)&&!isAdult(who(l.p)))&&!
 const ALARM="An under-18 is on flood duty without a shift lead and a first-aider. Fix this now.";
 function enter(p,act){const m=blocked(p,act);if(!m){S.log.push({id:uid("l"),p:p.id,act,in:Date.now(),out:null});commit()}return m}
 function drawTodo(){const t=Date.now(),d=iso(new Date()),w=monday(new Date()),NM=nowM(),o=[],add=(bad,text,v,s,to)=>o.push({bad,text,v,s,to});
-  if(!S.people.length){$("tnow").textContent="";$("todo").innerHTML=`<li><button data-v="people" data-s="team" data-to="d-add">${esc(T("Add your first person"))}</button></li>`;return}
-  if(exposed())add(1,T(ALARM),"week","","onduty");
-  on().forEach(l=>{const m=warning(l,t);if(m&&!(exposed()&&!isAdult(who(l.p))))add(1,nm(l.p)+": "+m,"week","","onduty")});
-  for(const k in DUTY)if(dutyDays(w,k).includes(d)){const x=S.weeks[w]?.[k]??{};if(!x.who)add(1,T("{x}: no one assigned.",{x:T(DUTY[k].n)}),"week","","p-duty");else if(!x.done&&offOn(x.who,d))add(1,T("{x}: {a} is not free today.",{x:T(DUTY[k].n),a:nm(x.who)}),"week","","p-duty")}
+  if(!S.people.length){$("tnow").textContent="";$("more").hidden=true;$("todo").innerHTML=`<li class="tap"><button data-v="people" data-s="team" data-to="d-add"><span>${esc(T("Add your first person"))}</span></button></li>`;return}
+  if(exposed())add(1,T(ALARM),"week","on");
+  on().forEach(l=>{const m=warning(l,t);if(m&&!(exposed()&&!isAdult(who(l.p))))add(1,nm(l.p)+": "+m,"week","on")});
+  for(const k in DUTY)if(dutyDays(w,k).includes(d)){const x=S.weeks[w]?.[k]??{};if(!x.who)add(1,T("{x}: no one assigned.",{x:T(DUTY[k].n).split(", ")[0]}),"week","duty");else if(!x.done&&offOn(x.who,d))add(1,T("{x}: {a} is not free today.",{x:T(DUTY[k].n).split(", ")[0],a:nm(x.who)}),"week","duty")}
   const free=S.people.filter(p=>!offOn(p.id,d)),r=best(free,Object.fromEntries(free.map(p=>[p.id,"both"]))),n=free.filter(p=>isAdult(p)&&p.trained&&!need(p)).length;
-  $("tnow").textContent=r.ok?T("{n} trained adults are free today. Largest crew possible: {c}.",{n,c:T(r.c)}):"";if(!r.ok)add(1,T("{n} trained adults are free today. No safe crew is possible.",{n}),"week","","p-free");
+  $("tnow").textContent=r.ok?T("{n} trained adults are free today. Largest crew possible: {c}.",{n,c:T(r.c)}):"";if(!r.ok)add(1,T("{n} trained adults are free today. No safe crew is possible.",{n}),"week","free");
   const c=(a,s,...z)=>{if(a)add(0,T(s,{n:a}),...z)};
   c(S.people.filter(need0).length,"Parental consent missing: {n}","people","paper");
   c(S.people.filter(p=>!p.trained&&t18(p)-NM<=6).length,"Turning 18 soon or already 18, not yet trained: {n}","birthdays");
@@ -172,27 +182,36 @@ function drawTodo(){const t=Date.now(),d=iso(new Date()),w=monday(new Date()),NM
   c(latest().filter(s=>due(s)<=d).length,"Expired skills: {n}","people","skill");
   c(S.drills.filter(x=>x.wrong&&!x.fixed).length,"Drill problems not fixed: {n}","records");
   if(stale())add(0,T("No backup in the last 7 days."),"people","back");
-  $("todo").innerHTML=o.map(x=>`<li><button class="${x.bad?"bad":""}" data-v="${x.v}" data-s="${x.s??""}" data-to="${x.to??""}">${esc(x.text)}</button></li>`).join("")||`<li><span>${esc(T("Nothing needs attention today."))}</span></li>`}
+  const cut=o.length>4&&!allTodo?3:o.length;$("more").hidden=cut===o.length;$("more").textContent=T("Show {n} more",{n:o.length-cut});
+  $("todo").innerHTML=o.slice(0,Math.max(cut,o.filter(x=>x.bad).length)).map(x=>`<li class="tap"><button data-v="${x.v}" data-s="${x.s??""}" data-to="${x.to??""}"><i class="dot${x.bad?" bad":""}"></i><span class="${x.bad?"bad":""}">${esc(x.text)}</span></button></li>`).join("")||`<li><span>${esc(T("Nothing needs attention today."))}</span></li>`}
+let allTodo=false;
 const need0=p=>need(p),stale=()=>!S.sample&&S.people.length>0&&Date.now()-S.saved>7*864e5;
 const leavers=()=>{const paired=new Set(S.hand.map(h=>h.from));return S.people.filter(p=>p.leaves&&ym(p.leaves)-nowM()<=6&&!p.reserve&&!paired.has(p.id))};
 function drawDuty(){const t=Date.now(),a=on();setSel("in-p",pOpts(names(p=>!a.some(l=>l.p===p.id)),"Choose a person"));setSel("in-a",opts(ACT));
   $("cover").textContent=exposed()?T(ALARM):"";
-  $("onduty").innerHTML=a.map(l=>{const w=warning(l,t);return`<li><span><b>${esc(nm(l.p))}</b> · ${esc(T(ACT[l.act]))}<br><small>${clock(l.in)} · ${dur(t-l.in)}</small>${w?`<br><span class="bad">${esc(w)}</span>`:""}</span><button id="o-${l.id}" data-out="${l.id}">${esc(T("Sign out"))}</button></li>`}).join("")||`<li>${esc(T("No one is signed in"))}</li>`;
+  $("onduty").innerHTML=a.map(l=>{const w=warning(l,t);return`<li>${av(who(l.p))}<span><b>${esc(nm(l.p))}</b><small>${esc(T(ACT[l.act]))} · ${dur(t-l.in)}</small>${w?`<span class="bad">${esc(w)}</span>`:""}</span><button id="o-${l.id}" data-out="${l.id}">${esc(T("Sign out"))}</button></li>`}).join("")||`<li><span class="soft">${esc(T("No one is signed in"))}</span></li>`;
   const dt=x=>{const d=new Date(x);return iso(d)+"T"+two(d.getHours())+":"+two(d.getMinutes())};
   if(!$("recent").contains(document.activeElement))$("recent").innerHTML=S.log.filter(l=>l.out).sort((x,y)=>y.out-x.out).slice(0,10).map(l=>`<li><span><b>${esc(nm(l.p))}</b> · ${esc(T(ACT[l.act]))}<br><small>${clock(l.in)} · ${dur(l.out-l.in)}</small></span><span class="row"><input type="datetime-local" id="t-${l.id}" data-fix="${l.id}" value="${dt(l.out)}" aria-label="${esc(T("Finish time"))}"><button data-rm="${l.id}">${esc(T("Remove"))}</button></span></li>`).join("")||`<li>${esc(T("Nothing yet"))}</li>`}
 
 // ---- flood ----
-function drawFlood(){const forced=S.flood.alert==="forced",duty=new Set(on().map(l=>l.p));setSel("alert",opts(ALERT,x=>x[0]));$("alert").value=S.flood.alert;
-  $("acts").innerHTML=`<h3>${esc(T("What the team does"))}</h3><ul style="margin:8px 0 0;padding-left:20px">${ALERT[S.flood.alert][1].map(x=>`<li>${esc(T(x))}</li>`).join("")}</ul>`;
+function drawFlood(){const forced=S.flood.alert==="forced",duty=new Set(on().map(l=>l.p));document.documentElement.dataset.alert=S.flood.alert;
+  const DOT={none:"#9aa1a8",yellow:"#f2c200",orange:"#f07d00",red:"#d3261d",forced:"#7d0f0a"};$("alert").innerHTML=Object.entries(ALERT).map(([k,v])=>`<label class="opt"><input type="radio" name="al" id="al-${k}" value="${k}"${S.flood.alert===k?" checked":""}><span>${esc(T(v[0]))}</span><em style="background:${DOT[k]}"></em></label>`).join("");$("alname").textContent=T(ALERT[S.flood.alert][0]);
+  const tn=Object.values(TASK).reduce((n,o)=>n+Object.keys(o).length,0);$("tcount").textContent=T("{n} of {t} done",{n:Object.keys(S.flood.done).length,t:tn});$("b-stand").parentElement.hidden=forced;
+  $("acts").innerHTML=`<h3>${esc(T("What the team does"))}</h3><ul>${ALERT[S.flood.alert][1].map(x=>`<li>${esc(T(x))}</li>`).join("")}</ul>`;
   $("tasks").innerHTML=Object.entries(TASK).map(([ph,o])=>{const n=Object.keys(o).filter(k=>S.flood.done[k]).length;return`<details id="ph-${ph}"${$("ph-"+ph)?.open??ph==="Before"?" open":""}><summary>${esc(T(ph))} (${n}/${Object.keys(o).length})</summary>${Object.entries(o).map(([k,v])=>`<label class="c"><input type="checkbox" id="k-${k}" data-task="${k}"${S.flood.done[k]?" checked":""}><span>${esc(T(v.replace("*","")))}${v.endsWith("*")?` <small>${esc(T("(adults only)"))}</small>`:""}</span></label>`).join("")}</details>`}).join("");
   const today=iso(new Date()),y=S.people.filter(p=>S.yes[p.id]&&usable(p)),r=best(y),ad=y.filter(p=>isAdult(p)&&p.trained).length;
   $("count").textContent=T("{n} replied: {a} trained adults, {b} support",{n:y.length,a:ad,b:y.length-ad});
   $("who").innerHTML=S.people.map(p=>{const u=usable(p),yes=u&&S.yes[p.id],o=offOn(p.id,today),main=need(p)?T("Consent missing"):isAdult(p)&&p.trained?T("Adult")+": "+T(JOB[p.job]):T("Support")+": "+T(JOB[ADULT.has(p.job)?p.second:p.job]);
-    return`<button id="y-${p.id}" data-id="${p.id}" aria-pressed="${!!yes}"${u?"":" disabled"}>${esc(p.name)}<small>${esc(main)}${p.reserve?" · "+esc(T("Reserve")):""}${o?" · "+esc(T("Today"))+": "+esc(T(WHY[o][0])):""}${p.busy?" · "+esc(p.busy):""}${yes?"<br>"+esc(T({day:"Day only",night:"Night only",both:"Day and night"}[yes])):""}</small></button>`}).join("");
-  $("cname").textContent=forced?T("Forced evacuation: send no one"):r.ok?T(r.c+" crew can be proposed"):T("Essential crew is not complete");$("bart").textContent=$("cname").textContent;
+    return`<button id="y-${p.id}" data-id="${p.id}" aria-pressed="${!!yes}"${u?"":" disabled"}>${av(p)}<span>${esc(p.name)}<small>${esc(main)}${p.reserve?" · "+esc(T("Reserve")):""}${o?" · "+esc(T("Today"))+": "+esc(T(WHY[o][0])):""}${p.busy?" · "+esc(p.busy):""}${yes?"<br>"+esc(T({day:"Day only",night:"Night only",both:"Day and night"}[yes])):""}</small></span></button>`}).join("");
+  $("cname").textContent=forced?T("Forced evacuation: send no one"):r.ok?T(r.c+" crew can be proposed"):T("Essential crew is not complete");
   $("cwhy").textContent=forced?T("Under-18s already on duty stay inside the centre with the shift adults.")+" "+T("Everyone else waits for the barangay's instruction."):r.ok?T(r.w):T("{n} essential posts are empty. Ask the city disaster office for help now. Under-18s are placed only when two adults cover the day shift.",{n:r.a.filter(x=>!x).length});
-  $("posts").innerHTML=forced?"":r.s.map((j,i)=>{const p=r.a[i];return`<div><span>${esc(T(JOB[j]))}, ${esc(T(shift(r.s,i)))}</span>${p?`<b>${esc(p.name)}</b>${duty.has(p.id)?`<span>✓ ${esc(T("On duty"))}</span>`:`<button id="ci-${p.id}" data-in="${p.id}" aria-label="${esc(T("Sign in"))} ${esc(p.name)}">${esc(T("Sign in"))}</button>`}`:`<span class="no">${esc(T("Empty"))}</span>`}</div>`}).join("");
-  setSel("tpl",opts(Object.fromEntries(Object.entries(TPL).filter(([k])=>!(forced&&k==="crew"))),x=>x[0]))}
+  $("posts").innerHTML=forced?"":r.s.map((j,i)=>{const p=r.a[i];return`<div><span>${esc(T(JOB[j]))}, ${esc(T(shift(r.s,i)))}</span>${p?`<b>${esc(p.name)}</b>${duty.has(p.id)?`<span class="ok">✓ ${esc(T("On duty"))}</span>`:`<button id="ci-${p.id}" data-in="${p.id}" aria-label="${esc(T("Sign in"))} ${esc(p.name)}">${esc(T("Sign in"))}</button>`}`:`<span class="no">${esc(T("Empty"))}</span>`}</div>`}).join("");
+  setSel("tpl",opts(Object.fromEntries(Object.entries(TPL).filter(([k])=>!(forced&&k==="crew"))),x=>x[0]));drawStep()}
+let step=1;
+function drawStep(){const none=!S.people.length,f=S.flood.alert==="forced",pg={1:"p-alert",2:"p-who",3:"p-crew",4:"p-msg"};Object.entries(pg).forEach(([n,i])=>$(i).hidden=+n!==step||(none&&(n==="2"||n==="3")));$("p-none").hidden=!(none&&(step===2||step===3));
+  for(let n=1;n<5;n++){const b=$("st-"+n);b.className=n<step?"done":"";n===step?b.setAttribute("aria-current","step"):b.removeAttribute("aria-current")}
+  $("stepn").textContent=T("Official alert");const to=step===1?(f?4:2):step===2?3:step===3?4:$("tpl").value==="standby"?2:0;$("bar").hidden=!to||none;$("next").dataset.n=to;$("next").textContent=to?T({2:"Enter replies",3:"Check the crew",4:"Write the message"}[to]):"";$("bart").textContent=step===2?$("cname").textContent:""}
+function goStep(n){const from=step;step=n;if(n===4&&from===3&&S.flood.alert!=="forced"&&$("tpl").value!=="crew"){$("tpl").value="crew";draft()}$("m-m").textContent=$("crew-m").textContent="";drawStep();scrollTo(0,0);$("st-"+n).focus({preventScroll:true})}
 const TPL={standby:["Standby",()=>T("STANDBY. Reply within 1 hour: 1 for now, 2 for the next day shift, 3 for both, 0 for neither. Do not leave home until the barangay confirms.")],
 crew:["Proposed crew",()=>{const r=best(S.people.filter(p=>S.yes[p.id]&&usable(p)));return(r.ok?T("PROPOSED CREW: {c}. For the barangay disaster lead to confirm.",{c:T(r.c)}):T("ESSENTIAL CREW NOT COMPLETE. City help needed."))+"\n"+r.s.map((j,i)=>`${T(JOB[j])} (${T(shift(r.s,i))}): ${r.a[i]?.name??T("EMPTY")}`).join("\n")+"\n"+T("Report to [place] by [time].")}],
 forced:["Forced evacuation",()=>T("FORCED EVACUATION. Under-18s on duty stay inside the centre with the shift adults. Everyone else waits for the barangay's instruction.")],
@@ -207,8 +226,8 @@ function drawBirth(){const now=new Date(),NM=nowM(),s=now.getMonth()>=5?now.getF
   const late=S.people.filter(p=>t18(p)>J+4&&t18(p)<=J+11).length,tot=c[11]-b;
   $("find").textContent=tot?T("{m} of the {n} members turning 18 this school year do so after the typhoon peak",{n:tot,m:late}):T("No one turns 18 this school year");
   $("cwrap").hidden=!S.people.length;$("chart").setAttribute("aria-label",T("Members aged 18 or over each month")+": "+c.map((n,i)=>MN[L][(5+i)%12]+" "+n).join(", "));
-  $("chart").innerHTML=c.map((n,i)=>{const m=(5+i)%12;return`<div class="m${m>=6&&m<=9?" peak":""}"><b>${n}</b><i class="new" style="height:${(n-b)/mx*190}px"></i><i class="base" style="height:${b/mx*190}px"></i><span>${MN[L][m]}</span></div>`}).join("");
-  const li=(a,f)=>a.length?a.map(p=>`<li><b>${esc(p.name)}</b><span>${esc(f(p))}</span></li>`).join(""):`<li>${esc(T("No one right now"))}</li>`;
+  $("chart").innerHTML=c.map((n,i)=>{const m=(5+i)%12;return`<div class="m${m>=6&&m<=9?" peak":""}"><b>${n}</b><i class="new" style="height:${(n-b)/mx*165}px"></i><i class="base" style="height:${b/mx*165}px"></i><span>${MN[L][m]}</span></div>`}).join("");
+  const li=(a,f)=>a.length?a.map(p=>`<li>${av(p)}<span><b>${esc(p.name)}</b></span><small>${esc(f(p))}</small></li>`).join(""):`<li>${esc(T("No one right now"))}</li>`;
   $("train").innerHTML=li(S.people.filter(p=>!p.trained&&!isAdult(p)&&t18(p)-NM<=6).sort((a,b)=>t18(a)-t18(b)),p=>label(t18(p)));
   $("invite").innerHTML=li(S.people.filter(p=>!p.trained&&isAdult(p)),p=>T("18 since {m}",{m:label(t18(p)-1)}))}
 
@@ -219,15 +238,15 @@ const papersFor=p=>Object.keys(PAPER).filter(k=>k!=="clearance"||isAdult(p));
 const full=p=>!need(p)&&papersFor(p).every(k=>S.papers[p.id]?.[k]);let filed=new Set(); // who was complete when the page opened, so rows never move under a finger
 const STEP={guide:"Role card written",video:"One-minute video saved",shared:"One duty shared",access:"Files and chat handed over"};
 function drawPeople(){const q=$("q").value.toLowerCase(),NM=nowM(),a=S.people.filter(p=>isAdult(p)).length,today=iso(new Date());$("ptitle").textContent=T("{n} people, {a} of them adults",{n:S.people.length,a});
-  $("tb").innerHTML=S.people.filter(p=>(p.name+" "+T(JOB[p.job])+" "+T(JOB[p.second])).toLowerCase().includes(q)).map(p=>`<tr><td data-l="${esc(T("Name"))}"><b>${esc(p.name)}</b></td><td data-l="${esc(T("Age"))}">${Math.floor((NM-ym(p.birth)-1)/12)}</td><td data-l="${esc(T("Own job"))}">${esc(T(JOB[p.job]))}</td><td data-l="${esc(T("Essential job"))}">${esc(T(JOB[p.second]))}${p.third?", "+esc(T(JOB[p.third])):""}</td><td data-l="${esc(T("Status"))}">${p.reserve?esc(T("Reserve"))+". ":""}${esc(need(p)?T("Needs parental consent"):!isAdult(p)?T("Support only until {m}",{m:label(t18(p))}):!p.trained?T("18, needs adult training"):can(p,"lead")?T("Adult, may lead"):p.served?T("Adult"):T("Adult, first season"))}</td><td><button data-e="${p.id}" aria-label="${esc(T("Edit"))} ${esc(p.name)}">${esc(T("Edit"))}</button></td></tr>`).join("")||`<tr><td colspan="6">${esc(T("No one found. Add a person above."))}</td></tr>`;
+  $("tb").innerHTML=names(p=>(p.name+" "+T(JOB[p.job])+" "+T(JOB[p.second])).toLowerCase().includes(q)).map(p=>`<li class="tap"><button id="e-${p.id}" data-e="${p.id}" aria-label="${esc(T("Edit"))} ${esc(p.name)}">${av(p)}<span><b>${esc(p.name)}</b>, ${Math.floor((NM-ym(p.birth)-1)/12)}<small>${esc(T(JOB[p.job]))}, ${esc(T(JOB[p.second]))}${p.third?", "+esc(T(JOB[p.third])):""}</small><small class="${need(p)?"bad":""}">${p.reserve?esc(T("Reserve"))+". ":""}${esc(need(p)?T("Needs parental consent"):!isAdult(p)?T("Support only until {m}",{m:label(t18(p))}):!p.trained?T("18, needs adult training"):can(p,"lead")?T("Adult, may lead"):p.served?T("Adult"):T("Adult, first season"))}</small></span></button></li>`).join("")||`<li><span class="soft">${esc(T("No one found."))}</span></li>`;
   const all=names(()=>true),soon=leavers();
   setSel("h-from",pOpts(all,"Choose a person"));setSel("h-to",pOpts(all,"Choose a person"));
   $("h-due").innerHTML=soon.length?`<span class="bad">${esc(T("Leaving within six months, no successor yet: {x}",{x:soon.map(p=>p.name).join(", ")}))}</span>`:esc(T("Everyone leaving soon has a successor."));
-  if(!$("hands").contains(document.activeElement)||document.activeElement.tagName!=="TEXTAREA")$("hands").innerHTML=S.hand.map(h=>{const n=Object.keys(STEP).filter(k=>h[k]).length,f=who(h.from);return`<div class="box"><h3>${esc(nm(h.from))} → ${esc(nm(h.to))}</h3><p class="soft">${n===4?esc(T("Handover complete")):esc(T("{n} of 4 steps done",{n}))}</p>${Object.entries(STEP).map(([k,v])=>`<label class="c"><input type="checkbox" id="${h.id}-${k}" data-h="${h.id}" data-s="${k}"${h[k]?" checked":""}><span>${esc(T(v))}</span></label>`).join("")}<label>${esc(T("Role card: purpose, main steps, who to call, common mistakes"))}<textarea id="${h.id}-card" data-h="${h.id}" maxlength="3000">${esc(h.card)}</textarea></label><p class="soft">${esc(T("Leave out evacuee names, faces and lists."))}</p><div class="row" style="margin-top:8px"><button data-hp="${h.id}">${esc(T("Print role card"))}</button>${f&&isAdult(f)&&!f.reserve?`<button data-hr="${h.id}">${esc(T("Add leaver to the reserve, if they agree"))}</button>`:""}<button data-hx="${h.id}">${esc(T("Remove"))}</button></div></div>`}).join("");
+  if(!$("hands").contains(document.activeElement)||document.activeElement.tagName!=="TEXTAREA")$("hands").innerHTML=S.hand.map(h=>{const n=Object.keys(STEP).filter(k=>h[k]).length,f=who(h.from);return`<div class="card"><h3>${esc(nm(h.from))} → ${esc(nm(h.to))}</h3><p class="soft">${n===4?esc(T("Handover complete")):esc(T("{n} of 4 steps done",{n}))}</p>${Object.entries(STEP).map(([k,v])=>`<label class="c"><input type="checkbox" id="${h.id}-${k}" data-h="${h.id}" data-s="${k}"${h[k]?" checked":""}><span>${esc(T(v))}</span></label>`).join("")}<label>${esc(T("Role card: purpose, main steps, who to call, common mistakes"))}<textarea id="${h.id}-card" data-h="${h.id}" maxlength="3000">${esc(h.card)}</textarea></label><p class="soft">${esc(T("Leave out evacuee names, faces and lists."))}</p><div class="row" style="margin-top:8px"><button data-hp="${h.id}">${esc(T("Print role card"))}</button>${f&&isAdult(f)&&!f.reserve?`<button data-hr="${h.id}">${esc(T("Add leaver to the reserve, if they agree"))}</button>`:""}<button class="txt danger" data-hx="${h.id}">${esc(T("Remove"))}</button></div></div>`}).join("");
   setSel("s-p",pOpts(all));setSel("s-k",opts(SKILL));
-  const sk=latest().sort((x,y)=>due(x)<due(y)?-1:1),line=s=>{const e=due(s);return`<li><span><b>${esc(nm(s.p))}</b> · ${esc(T(SKILL[s.k]))}${s.by?`<br><small>${esc(T("Trainer"))}: ${esc(s.by)}</small>`:""}</span><span class="row"><span class="${e<=today?"bad":""}">${esc(e<=today?T("Expired {d}",{d:short(e)+" "+e.slice(0,4)}):T("Refresh by {d}",{d:short(e)+" "+e.slice(0,4)}))}</span><button data-sx="${s.id}">${esc(T("Remove"))}</button></span></li>`},near=sk.filter(s=>due(s)<=plus(today,60));
+  const sk=latest().sort((x,y)=>due(x)<due(y)?-1:1),line=s=>{const e=due(s);return`<li><span><b>${esc(nm(s.p))}</b> · ${esc(T(SKILL[s.k]))}${s.by?`<small>${esc(T("Trainer"))}: ${esc(s.by)}</small>`:""}</span><span class="row"><span class="${e<=today?"bad":""}">${esc(e<=today?T("Expired {d}",{d:short(e)+" "+e.slice(0,4)}):T("Refresh by {d}",{d:short(e)+" "+e.slice(0,4)}))}</span><button data-sx="${s.id}">${esc(T("Remove"))}</button></span></li>`},near=sk.filter(s=>due(s)<=plus(today,60));
   $("sdue").innerHTML=near.map(line).join("")||`<li>${esc(T("No refreshers due in the next 60 days"))}</li>`;
-  const rest=sk.filter(s=>!near.includes(s));$("slist").innerHTML=rest.length?`<h3>${esc(T("Up to date"))}</h3><ul class="list">${rest.map(line).join("")}</ul>`:"";
+  const rest=sk.filter(s=>!near.includes(s));$("slist").innerHTML=rest.length?`<h2>${esc(T("Up to date"))}</h2><ul class="list">${rest.map(line).join("")}</ul>`:"";
     $("psum").textContent=T("{n} of {t} people have every paper.",{n:S.people.filter(full).length,t:S.people.length});
   const prow=p=>`<li><span><b>${esc(p.name)}</b>${need(p)?`<br><span class="bad">${esc(T("Needs parental consent"))}</span>`:""}</span><span class="row">${papersFor(p).map(k=>`<button id="pp-${p.id}-${k}" data-pp="${p.id}" data-k="${k}" aria-pressed="${!!S.papers[p.id]?.[k]}">${S.papers[p.id]?.[k]?"✓ ":""}${esc(T(PAPER[k]))}</button>`).join("")}</span></li>`,a1=all.filter(p=>!filed.has(p.id)),a2=all.filter(p=>filed.has(p.id)),op=$("pdone")?.open;
   $("plist").innerHTML=a1.map(prow).join("")+(a2.length?`<details id="pdone"${op?" open":""}><summary>${esc(T("Complete: {n}",{n:a2.length}))}</summary><ul class="list">${a2.map(prow).join("")}</ul></details>`:"")}
@@ -247,12 +266,17 @@ function drawRecords(){const c=S.drills.filter(x=>x.t==="call");$("dsum").textCo
   setSel("v-p",pOpts(names(()=>true)));$("rep").innerHTML=report();$("srv").innerHTML=record()}
 
 const DRAW={week:drawWeek,callout:drawFlood,people:drawPeople,birthdays:drawBirth,records:drawRecords};
-function chrome_(){$("note").textContent=T(S.sample?"Sample team with made-up people.":"Your team, saved only in this browser.");$("strip").hidden=!S.sample;$("undobar").hidden=!gone;["wbody","p-who","p-crew"].forEach(i=>$(i).hidden=!S.people.length);
+const TITLE={week:"This week",callout:"Flood",people:"People",birthdays:"Turning 18",records:"Records"};
+let tmsg="",tt=0;const toast=m=>{tmsg=m;clearTimeout(tt);tt=setTimeout(()=>{tmsg="";chrome_()},3500);chrome_()};
+function chrome_(){$("title").textContent=T(TITLE[cur]);$("note").textContent=S.sample?"":T("Your team, saved only in this browser.");$("strip").hidden=!S.sample;$("undobar").hidden=!gone&&!tmsg;$("undo").hidden=!gone;const tx=tmsg||(gone?T("Removed."):"");if($("toastt").textContent!==tx)$("toastt").textContent=tx;
+  $("wnav").hidden=$("tbox").hidden=!S.people.length;if(!S.people.length)wsub="now";["now","duty","free","on"].forEach(x=>$("w-"+x).hidden=x!==wsub);document.querySelectorAll("#wnav button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w===wsub));
   const m=exposed()?T(ALARM):!saveOK?T("This browser is not saving changes. Save a backup file now."):"";$("banner").hidden=!m;if($("banner").textContent!==m)$("banner").textContent=m}
+let wsub="now";const sheet=i=>{const d=$(i);if(!d.open){d.showModal();d.scrollTop=0}},shut=()=>document.querySelector("dialog[open]")?.close();
 function draw(){const id=document.activeElement?.id,had=document.activeElement!==document.body;fields();drawFlood();if(cur!=="callout")DRAW[cur]();chrome_();
-  if(had&&document.activeElement===document.body)($(id)&&!$(id).disabled&&$(id).offsetParent?$(id):$(cur).querySelector("h2[tabindex]"))?.focus({preventScroll:true})}
+  if(had&&document.activeElement===document.body&&!document.querySelector("dialog[open]"))($(id)&&!$(id).disabled&&$(id).offsetParent?$(id):$("title"))?.focus({preventScroll:true})}
 const commit=()=>{save();draw()};
-const undoable=f=>{const b=JSON.stringify(S);f();gone=b;save(true);draw();redraft()};
+let ut=0;const undoFor=b=>{gone=b;clearTimeout(ut);ut=setTimeout(()=>{gone=null;chrome_()},12e3)}; // undo stays for 12 seconds or until the next change
+const undoable=f=>{const b=JSON.stringify(S);f();undoFor(b);save(true);draw();redraft()};
 
 // ---- events ----
 // a second tap within 0.6 s on a button that removes, clears or signs out is treated as an accident
@@ -260,74 +284,81 @@ let hit=-1e3;addEventListener("click",e=>{if(!e.target.closest?.("[data-out],[da
 const VS=["week","callout","people","birthdays","records"];
 const SUB=["team","hand","skill","paper","back"];let subv="team";
 function sub(s){filed=new Set(S.people.filter(full).map(p=>p.id));if(s==="paper")drawPeople();subv=SUB.includes(s)?s:"team";SUB.forEach(x=>$("d-"+x).hidden=x!==subv);document.querySelectorAll("#subnav button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===subv))}
-function view(v){cur=VS.includes(v)?v:"week";note=null;disarm();["wmsg","in-m","crew-m","of-m","f-msg","h-msg","bmsg","d-m","rec-m"].forEach(i=>$(i).textContent="");VS.forEach(x=>$(x).hidden=x!==cur);document.querySelectorAll("nav button").forEach(b=>b.dataset.v===cur?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));draw()}
-const open_=(v,s,to)=>{view(v);if(s)sub(s);try{history[/^#(?!week)/.test(location.hash)?"replaceState":"pushState"](null,"","#"+v)}catch(x){}const e=to?$(to):$(v).querySelector("h2[tabindex]");if(e?.tagName==="DETAILS")e.open=true;if(to)e.scrollIntoView();else scrollTo(0,0);(e?.matches("[tabindex],details")?e.querySelector("input")??e:null)?.focus({preventScroll:true})};
-$("todo").onclick=e=>{const b=e.target.closest("button");if(b)open_(b.dataset.v,b.dataset.s,b.dataset.to)};
-$("subnav").onclick=e=>{const s=e.target.dataset.s;if(s)sub(s)};$("see").onclick=()=>{if(S.flood.alert!=="forced"&&$("tpl").value!=="crew"){$("tpl").value="crew";draft()}$("p-crew").scrollIntoView();$("cname").focus({preventScroll:true})};
+function view(v){shut();allTodo=false;cur=VS.includes(v)?v:"week";note=null;disarm();["wmsg","in-m","crew-m","of-m","f-msg","h-msg","bmsg","d-m","rec-m"].forEach(i=>$(i).textContent="");VS.forEach(x=>$(x).hidden=x!==cur);document.querySelectorAll("nav button").forEach(b=>b.dataset.v===cur?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));draw()}
+const open_=(v,s,to)=>{view(v);if(v==="people")sub(s);if(v==="week"&&s){wsub=s;week=monday(new Date());draw()}try{history[/^#(?!week)/.test(location.hash)?"replaceState":"pushState"](null,"","#"+v)}catch(x){}scrollTo(0,0);if(to)sheet(to);else $("title").focus({preventScroll:true})};
+$("todo").onclick=e=>{const b=e.target.closest("button");if(b)open_(b.dataset.v,b.dataset.s,b.dataset.to)};$("more").onclick=()=>{allTodo=true;drawTodo()};
+$("wnav").onclick=e=>{const w=e.target.dataset.w;if(w){wsub=w;note=null;draw();scrollTo(0,0)}};
+$("tduty").onchange=e=>{const k=e.target.dataset.k;if(k){slot(monday(new Date()),k).done=e.target.checked;commit()}};$("tduty").onclick=e=>{const k=e.target.closest("button")?.dataset.k;if(k){week=monday(new Date());openPick(k,"who")}};
+$("subnav").onclick=e=>{const s=e.target.dataset.s;if(s)sub(s)};
+$("steps").onclick=e=>{const n=e.target.dataset.n;if(n)goStep(+n)};$("next").onclick=e=>goStep(+e.target.dataset.n);$("b-stand").onclick=()=>{$("tpl").value="standby";draft();goStep(4)};
+addEventListener("click",e=>{const b=e.target.closest?.("[data-sheet],[data-close]");if(b)b.dataset.sheet?sheet(b.dataset.sheet):shut();else if(e.target.tagName==="DIALOG")shut()});
+$("gear").onclick=()=>sheet("d-set");$("b-back").onclick=()=>open_("people","back");$("b-add").onclick=()=>{stop();sheet("d-add")};$("d-add").addEventListener("close",stop);
+$("pk-q").oninput=drawPick;$("pk-l").onclick=e=>{const b=e.target.closest("button");if(!b)return;const{k,r}=pk,d=slot(week,k);d[r]=b.dataset.to;if(!d.who)d.done=false;note=null;shut();commit()};
+const accent=c=>{document.documentElement.dataset.accent=c;document.querySelectorAll("#sw button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===c))};$("sw").onclick=e=>{const c=e.target.dataset.c;if(c){accent(c);try{localStorage.setItem("pasabantay-accent",c)}catch(x){}}};
 document.querySelector("nav").onclick=e=>{const v=e.target.dataset.v;if(v){view(v);scrollTo(0,0);try{history[/^#(?!week)/.test(location.hash)?"replaceState":"pushState"](null,"","#"+v)}catch(x){}}};addEventListener("hashchange",()=>view(location.hash.slice(1)));
-$("lang").onclick=()=>{L=L==="en"?"fil":"en";note=null;try{localStorage.setItem("pasabantay-lang",L)}catch(e){}statics();theme(isDark());draw();draft()};
+$("lang").onclick=()=>{L=L==="en"?"fil":"en";note=null;try{localStorage.setItem("pasabantay-lang",L)}catch(e){}statics();theme(isDark());draw();draft();$("d-add-t").textContent=T("Add person")};
 const copy=async(t,b)=>{const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent=T("Copied")}catch(e){b.textContent=T("Select the text and copy it")}setTimeout(()=>b.textContent=o,2200)};
 const print_=h=>{$("paper").innerHTML=h;print()};
 const shiftWeek=n=>{note=null;week=plus(week,n);$("wmsg").textContent="";draw()};$("wprev").onclick=()=>shiftWeek(-7);$("wnext").onclick=()=>shiftWeek(7);
-$("fill").onclick=()=>{const m=fill();commit();$("wmsg").textContent=m};
+$("fill").onclick=()=>{const m=fill();commit();toast(m)};
 $("duties").onchange=e=>{const{k,r}=e.target.dataset;if(!k)return;const d=slot(week,k);d[r]=r==="done"?e.target.checked:e.target.value;if(!d.who)d.done=false;note=null;commit()};
-$("duties").onclick=e=>{const k=e.target.dataset.swap;if(k){const m=swap(k);note={k,w:week,m};commit();$("w-"+k+"-who").focus()}};
+$("duties").onclick=e=>{const b=e.target.closest("[data-pick]");if(b)return openPick(b.dataset.pick,b.dataset.r);const k=e.target.dataset.swap;if(k){const m=swap(k);note={k,w:week,m};commit();$("w-"+k+"-who").focus()}};
 $("wprint").onclick=()=>print_(H1(T("Weekly duties")+": "+short(week)+" – "+short(plus(week,6)))+tab(["Duty","Person","Backup"],Object.keys(DUTY).map(k=>{const d=S.weeks[week]?.[k]??{};return[T(DUTY[k].n),d.who?nm(d.who):T("No one"),d.back?nm(d.back):"–"]})));
 $("of-a").onchange=()=>{if($("of-b").value<$("of-a").value)$("of-b").value=$("of-a").value};
 $("of").onsubmit=e=>{e.preventDefault();const a=$("of-a").value,b=$("of-b").value,r=$("of-r").value,v=$("of-p").value;$("of-m").className="bad";if(!v){$("of-m").textContent=T("Choose a person.");return}if(!DAY.test(a)||!DAY.test(b)||b<a||plus(a,92)<b){$("of-m").textContent=T("Choose an end date after the start, up to three months.");return}
-  const ids=v==="*minors"?S.people.filter(p=>!isAdult(p)).map(p=>p.id):[v];ids.forEach(i=>{for(let d=a;d<=b;d=plus(d,1))if(r==="free")delete S.off[i]?.[d];else(S.off[i]??={})[d]=r});week=monday(day(a));commit();$("of-m").className="ok";$("of-m").textContent=T("Saved for {n} people.",{n:ids.length})};
+  const ids=v==="*minors"?S.people.filter(p=>!isAdult(p)).map(p=>p.id):[v];ids.forEach(i=>{for(let d=a;d<=b;d=plus(d,1))if(r==="free")delete S.off[i]?.[d];else(S.off[i]??={})[d]=r});week=monday(day(a));commit();$("of-m").textContent="";shut();toast(T("Saved for {n} people.",{n:ids.length}))};
 $("cal").onclick=e=>{const{p,d}=e.target.dataset;if(!p)return;const o=S.off[p]??={},n={exam:"work",work:"away",away:null}[o[d]];if(!o[d])o[d]="exam";else if(n)o[d]=n;else delete o[d];commit()};
-$("inf").onsubmit=e=>{e.preventDefault();const p=who($("in-p").value);const m=p?enter(p,$("in-a").value):T("Choose a person.");$("in-m").className=m?"bad":"ok";$("in-m").textContent=m||"✓ "+p.name+": "+T("On duty")};
+$("inf").onsubmit=e=>{e.preventDefault();const p=who($("in-p").value);const m=p?enter(p,$("in-a").value):T("Choose a person.");$("in-m").className="bad";$("in-m").textContent=m;if(!m){shut();$("in-p").value="";toast(p.name+": "+T("On duty"))}};
 $("posts").onclick=e=>{const p=who(e.target.dataset.in);if(p)$("crew-m").textContent=enter(p,"flood")};
-$("onduty").onclick=e=>{const l=S.log.find(x=>x.id===e.target.dataset.out);if(l){l.out=Math.max(l.in,Date.now());commit()}};
+$("onduty").onclick=e=>{const l=S.log.find(x=>x.id===e.target.dataset.out);if(l){l.out=Math.max(l.in,Date.now());commit();toast(nm(l.p)+": "+T("Signed out"))}};
 $("recent").onchange=e=>{const l=S.log.find(x=>x.id===e.target.dataset.fix);if(!l)return;const t=+new Date(e.target.value);const ok=t>=l.in&&t<=Date.now();if(ok)l.out=t;e.target.blur();commit();$("rec-m").textContent=ok?"":T("The finish time must be after the start and not in the future.")};
 $("recent").onclick=e=>{const i=e.target.dataset.rm;if(i){e.target.blur();undoable(()=>S.log=S.log.filter(x=>x.id!==i))}};
 $("alert").onchange=e=>{S.flood.alert=e.target.value;commit();const v={red:"crew",forced:"forced"}[S.flood.alert]??"standby";if($("tpl").value===v)redraft();else{$("tpl").value=v;draft()}};$("tasks").onchange=e=>{const k=e.target.dataset.task;if(k){if(e.target.checked)S.flood.done[k]=true;else delete S.flood.done[k];commit()}};
 $("who").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=b.dataset.id,n={both:"day",day:"night",night:null}[S.yes[i]];if(!S.yes[i])S.yes[i]="both";else if(n)S.yes[i]=n;else delete S.yes[i];commit();redraft()};
 $("clear").onclick=()=>undoable(()=>S.yes={});
-$("tpl").onchange=draft;$("mcopy").onclick=async e=>{const b=e.target,m=$("msg").value.match(/\[[^\]]+\]/);if(m){$("msg").focus();$("msg").setSelectionRange(m.index,m.index+m[0].length);$("m-m").textContent=T("Fill in the words in [brackets] first, then copy.");return}$("m-m").textContent="";copy($("msg").value,b)};
+$("tpl").onchange=()=>{draft();drawStep()};$("mcopy").onclick=async e=>{const b=e.target,m=$("msg").value.match(/\[[^\]]+\]/);if(m){$("msg").focus();$("msg").setSelectionRange(m.index,m.index+m[0].length);$("m-m").textContent=T("Fill in the words in [brackets] first, then copy.");return}$("m-m").textContent="";copy($("msg").value,b)};
 $("msms").onclick=()=>{location.href="sms:"+(/iPhone|iPad/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent($("msg").value)};
 if(navigator.share){$("mshare").hidden=false;$("mshare").onclick=()=>navigator.share({text:$("msg").value}).catch(()=>{})}
 const F=["name","birth","job","second","third","busy","leaves"],C=["trained","served","consent","reserve"];
-function stop(){edit=null;$("f").reset();$("f-save").textContent=T("Add person");$("f-cancel").hidden=$("f-del").hidden=true}
+function stop(){edit=null;$("f").reset();$("f-save").textContent=T("Add person");$("f-del").hidden=true;$("f-msg").textContent="";$("d-add-t").textContent=T("Add person")}
 $("f").onsubmit=e=>{e.preventDefault();const p={id:edit??uid("p")};F.forEach(k=>p[k]=$("f-"+k).value.trim());C.forEach(k=>p[k]=$("f-"+k).checked);
   if(p.job===p.second){$("f-msg").textContent=T("Choose an essential job different from their own job.");return}
   if(!valid([p])||!p.name||(p.leaves&&!MONTH.test(p.leaves))){$("f-msg").textContent=T("Use a birth month like 2009-08.");return}
-  const i=S.people.findIndex(x=>x.id===edit);if(i>=0)S.people[i]=p;else S.people.push(p);stop();commit();$("f-msg").textContent=T("{a} saved.",{a:p.name});if(i>=0){$("d-add").open=false;document.querySelector(`[data-e="${p.id}"]`)?.scrollIntoView({block:"center"})}};
-$("f-cancel").onclick=stop;$("q").oninput=()=>{drawPeople();$("q").scrollIntoView()};
-$("tb").onclick=e=>{const d=e.target.dataset;if(d.e){const p=who(d.e);edit=p.id;F.forEach(k=>$("f-"+k).value=p[k]??"");C.forEach(k=>$("f-"+k).checked=!!p[k]);$("f-save").textContent=T("Save changes");$("f-cancel").hidden=$("f-del").hidden=false;$("d-add").open=true;$("f-name").focus();$("d-add").scrollIntoView()}};
-$("f-del").onclick=()=>{const i=edit;if(!i)return;stop();$("d-add").open=false;picked.delete(i);undoable(()=>{S.people=S.people.filter(p=>p.id!==i);S.log=S.log.filter(l=>l.out||l.p!==i);S=clean(S)})};
+  const i=S.people.findIndex(x=>x.id===edit);if(i>=0)S.people[i]=p;else S.people.push(p);shut();stop();commit();toast(T("{a} saved.",{a:p.name}));$("e-"+p.id)?.scrollIntoView({block:"center"})};
+$("q").oninput=drawPeople;
+$("tb").onclick=e=>{const d=e.target.closest("button")?.dataset;if(d?.e){const p=who(d.e);edit=p.id;F.forEach(k=>$("f-"+k).value=p[k]??"");C.forEach(k=>$("f-"+k).checked=!!p[k]);$("f-save").textContent=T("Save changes");$("f-del").hidden=false;$("d-add-t").textContent=p.name;sheet("d-add")}};
+$("f-del").onclick=()=>{const i=edit;if(!i)return;shut();stop();picked.delete(i);undoable(()=>{S.people=S.people.filter(p=>p.id!==i);S.log=S.log.filter(l=>l.out||l.p!==i);S=clean(S)})};
 $("undo").onclick=()=>{if(gone){S=JSON.parse(gone);commit();redraft()}};
-$("hf").onsubmit=e=>{e.preventDefault();const a=$("h-from").value,b=$("h-to").value;if(!a||!b||a===b){$("h-msg").textContent=T("Choose two different people.");return}if(S.hand.some(h=>h.from===a)){$("h-msg").textContent=T("This leaver already has a handover.");return}S.hand.push({id:uid("h"),from:a,to:b,card:"",guide:false,video:false,shared:false,access:false});$("h-msg").textContent="";commit();$(S.hand.at(-1).id+"-guide").closest(".box").scrollIntoView()};
+$("hf").onsubmit=e=>{e.preventDefault();const a=$("h-from").value,b=$("h-to").value;if(!a||!b||a===b){$("h-msg").textContent=T("Choose two different people.");return}if(S.hand.some(h=>h.from===a)){$("h-msg").textContent=T("This leaver already has a handover.");return}S.hand.push({id:uid("h"),from:a,to:b,card:"",guide:false,video:false,shared:false,access:false});$("h-msg").textContent="";shut();commit();$(S.hand.at(-1).id+"-guide").closest(".card").scrollIntoView()};
 $("hands").onchange=e=>{const h=S.hand.find(x=>x.id===e.target.dataset.h);if(!h)return;if(e.target.dataset.s)h[e.target.dataset.s]=e.target.checked;else h.card=e.target.value;commit()};
 $("hands").oninput=e=>{const h=S.hand.find(x=>x.id===e.target.dataset.h);if(h&&!e.target.dataset.s){h.card=e.target.value;save()}};
 $("hands").onclick=e=>{const d=e.target.dataset,h=S.hand.find(x=>x.id===(d.hp||d.hr||d.hx));if(!h)return;if(d.hp)print_(H1(T("Role card")+": "+T(JOB[who(h.from).job]))+`<p>${esc(nm(h.from))} → ${esc(nm(h.to))}</p><p style="white-space:pre-wrap;margin-top:12px">${esc(h.card)}</p>`);if(d.hr){who(h.from).reserve=true;commit()}if(d.hx)undoable(()=>S.hand=S.hand.filter(x=>x!==h))};
-$("sf").onsubmit=e=>{e.preventDefault();if(!who($("s-p").value)||!DAY.test($("s-d").value))return;S.skills.push({id:uid("k"),p:$("s-p").value,k:$("s-k").value,d:$("s-d").value,m:Math.min(60,Math.max(1,Math.round(+$("s-m").value)||12)),by:$("s-by").value.trim()});commit()};
+$("sf").onsubmit=e=>{e.preventDefault();if(!who($("s-p").value)||!DAY.test($("s-d").value))return;S.skills.push({id:uid("k"),p:$("s-p").value,k:$("s-k").value,d:$("s-d").value,m:Math.min(60,Math.max(1,Math.round(+$("s-m").value)||12)),by:$("s-by").value.trim()});shut();commit();toast(T("Skill saved."))};
 $("d-skill").addEventListener("click",e=>{const i=e.target.dataset.sx;if(i)undoable(()=>S.skills=S.skills.filter(s=>s.id!==i))});
 $("plist").onclick=e=>{const{pp,k}=e.target.dataset;if(pp){const o=S.papers[pp]??={};if(o[k])delete o[k];else o[k]=true;commit()}};
 $("d-who").onclick=e=>{const i=e.target.dataset.id;if(i){picked.has(i)?picked.delete(i):picked.add(i);e.target.setAttribute("aria-pressed",picked.has(i))}};
-$("df").onsubmit=e=>{e.preventDefault();if(!DAY.test($("d-d").value))return;if(!picked.size){$("d-m").textContent=T("Tap at least one person.");return}const c=[...picked];S.drills.push({id:uid("d"),t:$("d-t").value,d:$("d-d").value,came:c,ready:ready(c),wrong:$("d-w").value.trim(),owner:$("d-o").value,fixed:false});picked.clear();$("d-w").value="";$("d-m").textContent=T("Drill saved.");commit()};
+$("df").onsubmit=e=>{e.preventDefault();if(!DAY.test($("d-d").value))return;if(!picked.size){$("d-m").textContent=T("Tap at least one person.");return}const c=[...picked];S.drills.push({id:uid("d"),t:$("d-t").value,d:$("d-d").value,came:c,ready:ready(c),wrong:$("d-w").value.trim(),owner:$("d-o").value,fixed:false});picked.clear();$("d-w").value="";$("d-m").textContent="";shut();commit();toast(T("Drill saved."))};
 $("drills").onclick=e=>{const i=e.target.dataset.dx;if(i)undoable(()=>S.drills=S.drills.filter(x=>x.id!==i))};$("drills").onchange=e=>{const x=S.drills.find(y=>y.id===e.target.dataset.fx);if(x){x.fixed=e.target.checked;commit()}};
 $("r-m").onchange=drawRecords;$("v-p").onchange=drawRecords;$("rprint").onclick=()=>print_(report());$("vprint").onclick=()=>print_(record());
 const backup=()=>{S.saved=Date.now();commit();return JSON.stringify(S)};
 $("bcopy").onclick=e=>{const t=backup();$("bk").value=t;copy(t,e.target);$("bmsg").textContent=T("Backup copied. Keep it somewhere private.")};
 $("bfile").onclick=()=>{const u=URL.createObjectURL(new Blob([backup()],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="pasa-bantay-"+iso(new Date())+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1e4);$("bmsg").textContent=T("Backup file saved. Keep it somewhere private.")};
 $("bprint").onclick=()=>print_(H1(T("Volunteer roster")+", "+short(iso(new Date())))+tab(["Name","Own job","Essential job","Status"],S.people.map(p=>[p.name,T(JOB[p.job]),T(JOB[p.second])+(p.third?", "+T(JOB[p.third]):""),T(isAdult(p)?(p.trained?"Adult":"18, needs adult training"):"Under 18")+(p.reserve?", "+T("Reserve"):"")])));
-const replace=(o,m)=>{const b=JSON.stringify(S);S=o;picked.clear();stop();disarm();commit();gone=b;draw();$("bmsg").textContent=m;navigator.storage?.persist?.().catch?.(()=>{})};
+const replace=(o,m)=>{const b=JSON.stringify(S);S=o;picked.clear();stop();disarm();commit();undoFor(b);draw();$("bmsg").textContent=m;navigator.storage?.persist?.().catch?.(()=>{})};
 const twice=(k,f,b)=>{if(armed===k)return f();armed=k;$("bmsg").textContent=T("This replaces the current team. Save a backup first, then press again: {b}",{b:T(b)})};
 function load(t){let o=null;try{o=clean(JSON.parse(t))}catch(e){}if(!o){$("bmsg").textContent=T("That is not a Pasa-Bantay backup. Nothing was changed.");return}
   twice("load"+t,()=>{replace(o,T("{n} people loaded.",{n:o.people.length}))},"Load pasted backup")}
 $("bload").onclick=()=>load($("bk").value);$("bin").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("bk").value=await f.text();e.target.value="";load($("bk").value);};
 $("bsample").onclick=()=>twice("sample",()=>replace(sample(),T("Sample team restored.")),"Reset to sample team");const fresh=()=>{const o=clean({people:[]});o.saved=Date.now();replace(o,T("Empty team ready."));open_("people","team","d-add")};
 $("bempty").onclick=()=>twice("empty",fresh,"Start with an empty team");let own=0;$("own").onclick=e=>{if(Date.now()-own<5e3){own=0;e.target.textContent=T("Start my own team");fresh()}else{own=Date.now();e.target.textContent=T("Tap again to clear the sample");setTimeout(()=>e.target.textContent=T("Start my own team"),5e3)}};
-$("newflood").onclick=()=>{undoable(()=>{S.flood={alert:"none",done:{}};S.yes={}});$("tpl").value="standby";draft();scrollTo(0,0)};
-const theme=d=>{document.documentElement.dataset.theme=d?"dark":"light";$("theme").textContent=T(d?"Use bright colours":"Use dark colours")},isDark=()=>document.documentElement.dataset.theme==="dark";
+$("newflood").onclick=()=>{undoable(()=>{S.flood={alert:"none",done:{}};S.yes={}});$("tpl").value="standby";draft();goStep(1)};
+const theme=d=>{document.documentElement.dataset.theme=d?"dark":"light";document.querySelector("meta[name=theme-color]").content=d?"#0e1012":"#f3f4f5";$("theme").textContent=T(d?"Use bright colours":"Use dark colours")},isDark=()=>document.documentElement.dataset.theme==="dark";
 $("theme").onclick=()=>{theme(!isDark());try{localStorage.setItem("pasabantay-theme",isDark()?"dark":"light")}catch(e){}};
-let prompt_=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("install").hidden=false});$("install").onclick=async()=>{if(prompt_){prompt_.prompt();prompt_=null;$("install").hidden=true}};
+let prompt_=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("insrow").hidden=false});$("install").onclick=async()=>{if(prompt_){prompt_.prompt();prompt_=null;$("insrow").hidden=true}};
 if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
-const tick=()=>{if(document.hidden)return;chrome_();if(cur==="week"&&!$("inf").contains(document.activeElement)){const i=document.activeElement?.id;drawTodo();drawDuty();if(i&&document.activeElement===document.body)$(i)?.focus({preventScroll:true})}};
+const tick=()=>{if(document.hidden)return;chrome_();if(cur==="week"&&!document.querySelector("dialog[open]")){const i=document.activeElement?.id;drawTodo();drawDuty();if(i&&document.activeElement===document.body)$(i)?.focus({preventScroll:true})}};
 setInterval(tick,6e4);document.addEventListener("visibilitychange",tick);
 function fields(){setSel("f-job",opts(JOB));setSel("f-second",ESS.map(k=>`<option value="${k}">${esc(T(JOB[k]))}</option>`).join(""));setSel("f-third",`<option value="">${esc(T("None"))}</option><option value="aid">${esc(T("First aid"))}</option><option value="evac">${esc(T("Evacuation"))}</option>`)}
 const today=iso(new Date());["of-a","of-b","s-d","d-d"].forEach(i=>$(i).value=today);$("r-m").value=today.slice(0,7);
-statics();{let d=false;try{d=localStorage.getItem("pasabantay-theme")==="dark"}catch(e){}theme(d)}sub("team");view(location.hash.slice(1));draft();
+statics();{let d=false;try{d=localStorage.getItem("pasabantay-theme")==="dark"}catch(e){}theme(d)}{let c="green";try{c=localStorage.getItem("pasabantay-accent")||c}catch(e){}accent(["green","violet","orange","black"].includes(c)?c:"green")}sub("team");view(location.hash.slice(1));draft();
 }
