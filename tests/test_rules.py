@@ -16,7 +16,7 @@ def crew_rules():
         go(g,"people"); g.click("[data-e=s2]"); g.select_option("#f-third","evac"); g.click("#f-save"); go(g,"callout"); assert "Full" in g.inner_text("#cname") and g.locator("#posts > div").count()==14
 def birthday_boundary():
     # s15 turns 18 in January 2027: an adult from 1 February, never earlier
-    for when,want in(("2027-01-31T10:00:00","Support only"),("2027-02-01T10:00:00","needs adult training")):
+    for when,want in(("2027-01-31T10:00:00","Support only"),("2027-02-01T10:00:00","not yet trained")):
         with app(when) as (g,_):
             g.evaluate("0"); go(g,"people"); g.fill("#q","Paolo"); assert want in g.inner_text("#tb"),(when,g.inner_text("#tb"))
 def signin_supervision():
@@ -73,6 +73,27 @@ def roster_rules():
 def reserve_not_rostered():
     with app() as (g,_):
         go(g,"people"); g.click("[data-e=s28]"); g.check("#f-reserve"); g.click("#f-save"); wk(g,"duty"); g.click("#w-talk-who"); assert g.locator("#pk-l [data-to=s27]").count()==1 and g.locator("#pk-l [data-to=s28]").count()==0
+def evacuation_after_seven():
+    with app("2027-01-06T15:00:00") as (g,_):
+        sign(g,"s0"); sign(g,"s6"); sign(g,"s25"); st(g,1); g.click("#al-forced"); g.clock.set_fixed_time("2027-01-06T19:01:00"); g.reload(); wk(g,"on"); t=g.inner_text("#onduty"); assert "inside the centre" in t and "Relieve" not in t
+        go(g,"callout"); assert "FORCED" in g.input_value("#msg") and g.locator("#tpl option[value=standby]").count()==0 and "Zed" in g.inner_text("#banner")
+def no_way_round():
+    with app() as (g,_):
+        st(g,1); g.click("#al-red")
+        for a in("duty","training","drill"): assert "only for flood duty" in sign(g,"s25",a),a
+    with app("2027-01-06T01:00:00") as (g,_):
+        assert "cannot start" in sign(g,"s25","training"); assert "trained adults" in sign(g,"s10"),"an untrained adult cannot start at night"; assert sign(g,"s0")=="" and "Two trained adults" in g.inner_text("#onduty"); assert sign(g,"s6")=="" and "Two trained adults" not in g.inner_text("#onduty")
+def people_keep_their_post():
+    with app() as (g,_):
+        st(g,2); g.click("#y-s2"); st(g,3); lead=g.locator("#posts [data-post='lead day']").get_attribute("data-in"); aid=g.locator("#posts [data-post='aid day']").get_attribute("data-in"); g.click("#posts [data-post='lead day']"); g.click("#posts [data-post='aid day']")
+        nm=lambda i:g.locator(f"#y-{i} span").text_content().split("Adult")[0]
+        st(g,2); [g.click(f"#y-{aid}") for _ in range(3)]; st(g,3); first=g.locator("#posts > div").nth(0).inner_text(); assert nm(lead) in first and "On duty" in first,first
+def message_follows_people():
+    with app() as (g,_):
+        st(g,3); g.click("#next"); m=g.input_value("#msg"); lead=m.split("Shift lead (day): ")[1].split("\n")[0]; i={"Ana":"s0","Ben":"s1"}[lead]; go(g,"people"); g.click(f"[data-e={i}]"); g.uncheck("#f-trained"); g.click("#f-save"); go(g,"callout"); assert lead not in g.input_value("#msg")
+def resting_not_proposed():
+    with app("2027-01-06T08:00:00") as (g,_):
+        sign(g,"s0"); g.clock.set_fixed_time("2027-01-06T20:30:00"); g.reload(); out(g,"s0"); st(g,2); assert "Resting" in g.inner_text("#y-s0"); g.click("#y-s0"); st(g,3); assert "Ana" not in g.inner_text("#posts")
 def picker():
     with app() as (g,_):
         go(g,"people"); g.click("[data-e=s25]"); g.uncheck("#f-consent"); g.click("#f-save"); wk(g,"duty"); g.click("#w-mon1-who")
@@ -82,4 +103,4 @@ def flood_steps():
     with app() as (g,_):
         go(g,"callout"); g.click("#al-orange"); g.click("#next"); assert g.is_visible("#p-who") and g.is_hidden("#p-alert"); g.click("#next"); assert g.is_visible("#p-crew"); g.click("#next"); assert "PROPOSED" in g.input_value("#msg") and g.is_hidden("#bar")
         g.click("#st-1"); g.click("#al-forced"); g.click("#next"); assert g.is_visible("#p-msg") and "FORCED" in g.input_value("#msg"),"a forced evacuation goes straight to its message"
-if __name__=="__main__": run([picker,flood_steps,after_seven,forced_evacuation,crew_message_stays_true,double_tap_signin,crew_rules,birthday_boundary,signin_supervision,signin_night,hours_and_rest,consent,lead_needs_season,roster_rules,reserve_not_rostered])
+if __name__=="__main__": run([evacuation_after_seven,no_way_round,people_keep_their_post,message_follows_people,resting_not_proposed,picker,flood_steps,after_seven,forced_evacuation,crew_message_stays_true,double_tap_signin,crew_rules,birthday_boundary,signin_supervision,signin_night,hours_and_rest,consent,lead_needs_season,roster_rules,reserve_not_rostered])
