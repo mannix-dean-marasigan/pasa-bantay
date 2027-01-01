@@ -17,24 +17,42 @@ def bad_backups():
             g.fill("#bk",t); g.click("#bload"); assert "not a Pasa" in g.inner_text("#bmsg"),t; assert g.inner_text("#ptitle")==n
 def round_trip():
     with app() as (g,_):
-        g.click("#fill"); sign(g,"s0"); go(g,"people"); opened(g,"back"); g.click("#bcopy"); a=data(g); t=g.input_value("#bk"); g.click("#bempty"); g.click("#bempty"); assert data(g)["people"]==[]; opened(g,"back")
+        g.click("#fill"); sign(g,"s0"); go(g,"people"); opened(g,"back"); g.click("#bcopy"); a=data(g); t=g.input_value("#bk"); g.click("#bempty"); g.wait_for_timeout(700); g.click("#bempty"); assert data(g)["people"]==[]; opened(g,"back")
         g.fill("#bk",t); g.click("#bload"); g.click("#bload"); b=data(g); assert a==b
 def delete_undo():
     with app() as (g,_):
-        sign(g,"s0"); a=data(g); go(g,"people"); g.click("[data-del=s0]"); b=data(g); assert all(p["id"]!="s0" for p in b["people"]) and not any(l["p"]=="s0" and not l["out"] for l in b["log"]) and "s0" not in b["papers"]; g.click("#undo"); assert data(g)==a
+        sign(g,"s0"); a=data(g); go(g,"people"); g.click("[data-e=s0]"); g.click("#f-del"); b=data(g); assert all(p["id"]!="s0" for p in b["people"]) and not any(l["p"]=="s0" and not l["out"] for l in b["log"]) and "s0" not in b["papers"]; g.click("#undo"); assert data(g)==a
 def undo_everything():
     with app() as (g,_):
         g.click("#fill"); a=data(g); go(g,"records"); g.click("[data-dx=d1]"); assert data(g)["drills"]==[]; g.click("#undo"); assert data(g)==a
-        go(g,"people"); opened(g,"hand"); g.click("[data-hx=h1]"); g.click("#undo"); assert data(g)==a; go(g,"callout"); g.click("#newflood"); assert data(g)["yes"]=={}; g.click("#undo"); assert data(g)==a
+        go(g,"people"); opened(g,"hand"); g.wait_for_timeout(700); g.click("[data-hx=h1]"); g.click("#undo"); assert data(g)==a; go(g,"callout"); g.click("#newflood"); assert data(g)["yes"]=={}; g.click("#undo"); assert data(g)==a
 def own_team():
     with app() as (g,_):
-        g.click("#own"); assert g.is_visible("#strip"); g.click("#own"); assert data(g)["people"]==[] and g.is_hidden("#strip"); g.fill("#f-name","Test Person"); g.fill("#f-birth","2009-08"); g.click("#f-save"); assert data(g)["people"][0]["name"]=="Test Person"; go(g,"week"); assert g.is_visible("#duties")
+        g.click("#own"); assert g.is_visible("#strip"); g.wait_for_timeout(700); g.click("#own"); assert data(g)["people"]==[] and g.is_hidden("#strip"); g.fill("#f-name","Test Person"); g.fill("#f-birth","2009-08"); g.click("#f-save"); assert data(g)["people"][0]["name"]=="Test Person"; go(g,"week"); assert g.is_visible("#duties")
+def own_team_undo():
+    with app() as (g,_):
+        g.click("#fill"); a=data(g); g.dblclick("#own"); assert data(g)==a,"a fast double tap must not wipe the team"; g.wait_for_timeout(700); g.click("#own"); g.wait_for_timeout(100)
+        if data(g)["people"]: g.wait_for_timeout(700); g.click("#own")
+        assert data(g)["people"]==[]; go(g,"callout"); assert g.is_hidden("#p-crew"); g.click("#undo"); assert data(g)==a
+def double_tap_signout():
+    with app() as (g,_):
+        for i in("s0","s6","s7"): sign(g,i)
+        g.dblclick("#onduty [data-out] >> nth=0"); assert len([l for l in data(g)["log"] if not l["out"]])==2
+def back_button():
+    with app() as (g,_):
+        go(g,"callout"); go(g,"people"); g.go_back(); assert g.is_visible("#week") and g.is_hidden("#people")
+def papers_do_not_jump():
+    with app() as (g,_):
+        go(g,"people"); opened(g,"paper"); g.locator("#pp-s3-conduct").scroll_into_view_if_needed(); y="document.querySelector('#pp-s3-conduct').getBoundingClientRect().top"; a=g.evaluate(y); g.click("#pp-s3-conduct"); assert data(g)["papers"]["s3"]["conduct"] and abs(g.evaluate(y)-a)<2
+def copy_needs_place():
+    with app() as (g,_):
+        go(g,"callout"); g.click("#see"); g.click("#mcopy"); assert "brackets" in g.inner_text("#m-m"); m=g.input_value("#msg"); assert "PROPOSED" in m; g.fill("#msg",m.replace("[place] by [time]","the hall by 1 pm")); g.click("#mcopy"); assert g.inner_text("#m-m")==""
 def not_free_range():
     with app() as (g,_):
         opened(g); g.click("#of button"); assert "Choose" in g.inner_text("#of-m"); g.select_option("#of-p","s20"); g.fill("#of-a","2027-01-06"); g.fill("#of-b","2027-01-08"); g.click("#of button"); assert len(data(g)["off"]["s20"])==3; g.select_option("#of-r","free"); g.click("#of button"); assert not data(g)["off"].get("s20")
 def records():
     with app() as (g,_):
-        go(g,"records"); [g.click(f"#dw-{i}") for i in("s0","s6")]; g.fill("#d-w","Late start"); g.click("#df button.go"); d=data(g)["drills"][-1]; assert not d["ready"] and d["came"]==["s0","s6"]
+        go(g,"records"); opened(g); [g.click(f"#dw-{i}") for i in("s0","s6")]; g.fill("#d-w","Late start"); g.click("#df button.go"); d=data(g)["drills"][-1]; assert not d["ready"] and d["came"]==["s0","s6"]
         [g.click(f"#dw-s{i}") for i in(0,1,6,7,20,21,23,24)]; g.click("#df button.go"); assert data(g)["drills"][-1]["ready"]
         assert "8.0" in g.inner_text("#rep"),g.inner_text("#rep"); g.select_option("#v-p","s8"); assert "2.0" in g.inner_text("#srv")
 def handover():
@@ -62,4 +80,4 @@ def offline():
     srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),Q); threading.Thread(target=srv.serve_forever,daemon=True).start()
     with app(url=f"http://localhost:{srv.server_port}/") as (g,_):
         g.evaluate("navigator.serviceWorker.ready.then(()=>1)"); g.reload(); g.click("#fill"); srv.shutdown(); srv.server_close(); g.context.set_offline(True); g.reload(); assert g.locator("#w-talk-who").input_value(),"saved duty must survive offline"
-if __name__=="__main__": run([undo_everything,own_team,not_free_range,old_backup,bad_backups,round_trip,delete_undo,records,handover,filipino,phone_width,offline])
+if __name__=="__main__": run([own_team_undo,double_tap_signout,back_button,papers_do_not_jump,copy_needs_place,undo_everything,own_team,not_free_range,old_backup,bad_backups,round_trip,delete_undo,records,handover,filipino,phone_width,offline])

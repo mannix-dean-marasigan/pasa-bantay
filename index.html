@@ -161,23 +161,99 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
 @media(forced-colors:active){label.c input{appearance:auto}}
 @media print{body{padding:0;background:#fff;color:#000;color-scheme:light}body>*:not(#paper){display:none!important}#paper{display:block;font-size:12pt}}
 
+/* Phone layer: append after the last rule in index.html's <style>. Screen only, so printing is untouched. */
+@media screen and (max-width:700px){
+ .band{padding:16px 16px 20px}.part{margin-top:28px}h2{font-size:22px}h3{font-size:18px}
+ body:has(#strip:not([hidden])) footer{display:none} /* same sentence as the strip */
+ input,select,textarea,form input,label select,label input{font-size:16px} /* under 16px iPhones zoom in on focus */
+ button,input,select{min-height:44px}
+
+ /* Header: title and language on one line, then the safety line */
+ header.band{padding:8px 16px 14px}
+ header .top{gap:2px 8px;padding-right:68px}header h1{font-size:25px}
+ header .top p:not(.staffnote){display:none}header .top .row{order:0}
+ .staffnote{font-size:13px;line-height:1.3}#lang,#install{font-size:14px;padding:4px 10px}
+ .staff{width:56px;right:16px;font-size:14px}.staff b{right:6px;margin-bottom:1px}
+ header::before{background-size:72px 3px,auto}
+ #strip{padding:4px 16px;font-size:13px;line-height:1.25}#strip button{padding:4px 10px}
+
+ /* Tab bar: icon over one-line label */
+ nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:2px 0 4px;border-top-width:3px;font-size:12px;letter-spacing:-.01em;white-space:nowrap}
+ nav button[aria-current=page]{font-weight:700;color:var(--act);background:none}
+ nav button::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;pointer-events:none}
+ nav [data-v=week]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M4 5h16v15H4zM4 10h16M8 2v5M16 2v5'/%3E%3C/svg%3E")}
+ nav [data-v=callout]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M5 11l7-7 7 7M2 16q2.5-3 5 0t5 0 5 0 5 0M2 21q2.5-3 5 0t5 0 5 0 5 0'/%3E%3C/svg%3E")}
+ nav [data-v=people]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21q0-7 7-7t7 7M16 4a4 4 0 010 8M18 15q4 1 4 6'/%3E%3C/svg%3E")}
+ nav [data-v=birthdays]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M4 20V14M10 20V10M16 20V6M2 21h20M20 3v6M17 6h6'/%3E%3C/svg%3E")}
+ nav [data-v=records]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M5 3h14v18H5zM9 8h6M9 12h6M9 16h4'/%3E%3C/svg%3E")}
+
+ /* This week */
+ #attn{padding:12px 12px 4px}#attn ul{margin-top:6px}#attn li button{font-size:15px;line-height:1.3;padding:8px 0;align-items:center}
+ details{margin-top:8px;border-top:1px solid var(--line)}summary{font-size:17px;min-height:48px;padding:11px 0}
+ #wtitle{font-size:18px;text-align:center}#wprev,#wnext{width:44px}
+ #duties{margin-top:12px}
+ .duty{position:relative;gap:6px 20px;padding:8px 12px 12px}
+ .duty>div:first-child{font-size:16px;line-height:1.25;min-height:44px;padding-right:84px;display:flex;align-items:center}
+ .duty>.c{position:absolute;top:8px;right:12px;min-height:44px;gap:8px}
+ .duty>label:not(.c){font-size:13px;gap:2px}.duty>label:nth-of-type(2)::before{left:-20px;width:20px;bottom:21px}
+ .duty .st{font-size:15px;line-height:1.3}
+ .days{margin:12px -16px;border-radius:0;grid-template-columns:repeat(7,minmax(0,1fr))}.days div{padding:8px 0;font-size:12px}.days b{font-size:26px}
+ .cal{margin:10px -8px 0;gap:3px;grid-template-columns:62px repeat(7,minmax(0,1fr))}
+
+ /* Flood */
+ .two{gap:16px}#acts{padding:12px 16px}
+ #p-who .row{flex-wrap:nowrap;justify-content:space-between}#clear{flex:none}
+ .chips{gap:6px;margin:12px 0}.chips button{padding:6px 10px;line-height:1.2}.chips button small{font-size:13px}
+ .chips.s{grid-template-columns:repeat(3,minmax(0,1fr))}.chips.s button{padding:4px 8px;font-size:15px;overflow-wrap:anywhere}
+ #bar{bottom:calc(64px + env(safe-area-inset-bottom));padding:5px 5px 5px 14px;font-size:15px;line-height:1.2}#see,.posts button{flex:none;white-space:nowrap}
+ #who{margin-bottom:-168px}#bar{margin-top:180px} /* net gap 12px; stops the bar rising over the step 2 heading */
+ body:has(#callout:not([hidden])) #undobar{bottom:calc(128px + env(safe-area-inset-bottom))} /* do not cover "See crew" */
+ #crew{padding:16px 14px;border-left-width:6px}#crew h2{font-size:22px}.posts div{padding:5px 0}
+
+ /* People: five tabs on one line */
+ #subnav{display:grid;grid-template-columns:repeat(5,minmax(44px,auto));gap:0;margin:8px -16px 12px;border-bottom:1px solid var(--line)}
+ #subnav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--soft);padding:4px 1px;font-size:13px;line-height:1.15}
+ #subnav [aria-pressed=true]{border-color:var(--act);color:var(--act);font-weight:700}
+ #d-team>.row{margin:8px 0 4px!important}#d-team>details{margin-top:0;border:0}
+ #tbl tr{grid-template-columns:auto 1fr auto;gap:0 8px;padding:8px 0}
+ #tbl td{line-height:1.3}#tbl td:first-child{font-size:17px}#tbl td:nth-child(2){grid-area:1/2;font-size:14px;color:var(--soft)}#tbl td:nth-child(2)::before{margin-right:4px}
+ #tbl td:nth-child(3),#tbl td:nth-child(5){grid-column:1/3;font-size:14px}#tbl td:nth-child(5){color:var(--soft)}
+ #tbl td:last-child:not(:first-child){grid-area:1/3/4/4;gap:0}
+ #tbl td button{border-color:transparent;background:none;padding:4px 8px;font-size:15px}#tbl td button[data-del]{color:var(--soft);font-weight:400}
+
+ /* Papers: three across; what is missing stands out, what is done goes quiet */
+ #plist li{padding:8px 0}#plist li>.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%}
+ #plist button{padding:3px 4px;font-size:13px;line-height:1.15;border:1.5px dashed var(--edge)}
+ #plist [aria-pressed=true]{background:var(--sea);color:var(--ink);border:1.5px solid transparent;font-weight:400}
+
+ /* Forms: short fields in pairs */
+ form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:12px;margin:12px 0}
+ form>label{grid-column:1/-1}
+ #of>label:nth-of-type(n+3),#f>label:nth-of-type(-n+2),#f>label:nth-of-type(5),#f>label:nth-of-type(6),#sf>label:nth-of-type(3),#sf>label:nth-of-type(4),#df>label:nth-of-type(n+3){grid-column:auto}
+ #alert{padding:6px 4px 6px 8px;letter-spacing:-.02em} /* longest alert must not be cut off */
+ form label.c{min-height:44px}form input,form select{padding:6px 8px}
+ form .go{flex:1 1 100%}
+ .box{padding:12px}.sheet{padding:14px}
+ ul.list li>span:not(.row){line-height:1.35}
+ #d-team{min-height:100vh}.chips:not(.s) button{min-height:78px}#tnow{margin-top:4px}
+}
 </style></head><body>
 <div id="banner" role="status" hidden></div>
 <header class="band"><div class="staff" aria-hidden="true"><i></i><b>18</b><b>16</b><b>15</b></div><div class="in"><div class="top"><div><h1>Pasa-Bantay</h1>
 <p style="margin-top:6px"><b>Who can stand watch?</b> <span>Plan weekly duties and propose a safe flood crew for your barangay's volunteer disaster team.</span></p><p class="staffnote">The water shows the alert you chose, not the real river.</p></div>
-<div class="row"><button id="lang" lang="fil">Filipino</button><button id="install" hidden>Install</button></div></div>
+<div class="row"><button id="lang" lang="fil">Filipino</button></div></div>
 <nav aria-label="Views"><button data-v="week">This week</button><button data-v="callout">Flood</button><button data-v="people">People</button><button data-v="birthdays">Turning 18</button><button data-v="records">Records</button></nav></div></header>
 <div id="strip"><span>Sample team with made-up people.</span><button id="own">Start my own team</button></div>
 <main>
 <section id="week" class="band"><div class="in">
-<div id="attn"><h2 tabindex="-1">Needs attention today</h2><ul class="list" id="todo"></ul></div>
+<div id="attn"><h2 tabindex="-1">Needs attention today</h2><p id="tnow" class="soft"></p><ul class="list" id="todo"></ul></div>
 <div id="wbody">
 <div class="part"><h2>On duty now</h2><div id="cover" class="bad" role="status"></div><ul class="list" id="onduty"></ul>
 <details id="d-in"><summary>Sign someone in</summary><form id="inf"><label>Person<select id="in-p"></select></label><label>Activity<select id="in-a"></select></label><div class="row"><button class="go">Sign in</button><span id="in-m" class="bad" role="status"></span></div></form></details>
 <details><summary>Recent sign-outs</summary><p class="soft">If someone forgot to sign out, correct the finish time here.</p><p id="rec-m" class="bad" role="status"></p><ul class="list" id="recent"></ul></details></div>
 <div class="part" id="p-duty"><div class="row wk"><button id="wprev" aria-label="Previous week">‹</button><h2 id="wtitle"></h2><button id="wnext" aria-label="Next week">›</button></div>
 <h3 style="margin-top:20px">Weekly duties</h3><p class="soft">Each duty has one person and one backup. If people are short, the lowest duty pauses first.</p>
-<div id="duties"></div><div class="row" style="margin-top:12px"><button class="go" id="fill">Fill empty duties</button><button id="wprint">Print week</button><span id="wmsg" class="soft" role="status"></span></div></div>
+<div class="row" style="margin-top:12px"><button class="go" id="fill">Fill empty duties</button><button id="wprint">Print week</button><span id="wmsg" class="soft" role="status"></span></div><div id="duties"></div></div>
 <div class="part" id="p-free"><h3>Who is free</h3><p class="soft">The number is trained adults free that day. Below it is the largest flood crew possible.</p><div id="days" class="days" tabindex="0" role="group" aria-label="Who is free"></div>
 <details><summary>Mark exams, work or days away</summary><form id="of"><label>Person or group<select id="of-p"></select></label><label>Reason<select id="of-r"></select></label><label>From<input id="of-a" type="date" required></label><label>To<input id="of-b" type="date" required></label><div class="row"><button>Mark as not free</button><span id="of-m" class="soft" role="status"></span></div></form><p class="soft">Or tap single days: free, exam (E), work (W), away (A).</p><div id="cal" class="cal" style="margin-top:10px"></div></details></div>
 </div></div></section>
@@ -190,7 +266,7 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
 <div id="who" class="chips"></div><div id="bar"><span id="bart"></span><button id="see">See crew</button></div></div>
 <div class="part" id="p-crew"><h2>3. Check the crew</h2><div id="crew" class="box"><h2 id="cname" aria-live="polite" tabindex="-1"></h2><p><b>The barangay's disaster lead decides who is sent. This page only proposes a crew.</b></p><p id="cwhy" style="margin-top:8px"></p><div class="posts" id="posts"></div><p id="crew-m" class="bad" role="status"></p></div></div>
 <div class="part"><h2>4. Send the message</h2><label>Message<select id="tpl"></select></label><textarea id="msg" aria-label="Message text"></textarea>
-<div class="row" style="margin-top:8px"><button class="go" id="mcopy">Copy message</button><button id="msms">Open in text app</button><button id="mshare" hidden>Share</button></div><p class="soft" style="margin-top:8px">You choose who receives it. The app stores no phone numbers and sends nothing by itself.</p></div>
+<div class="row" style="margin-top:8px"><button class="go" id="mcopy">Copy message</button><button id="msms">Open in text app</button><button id="mshare" hidden>Share</button></div><p id="m-m" class="bad" role="status"></p><p class="soft" style="margin-top:8px">You choose who receives it. The app stores no phone numbers and sends nothing by itself.</p></div>
 <div class="part"><h2>Flood checklist</h2><div id="tasks"></div><div class="row" style="margin-top:16px"><button id="newflood">Start a new flood</button></div></div>
 </div></section>
 
@@ -202,20 +278,20 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
 <label>Leaves in (optional)<input id="f-leaves" type="month" placeholder="2027-04"></label>
 <label>Note on exams or work<input id="f-busy" maxlength="60" autocomplete="off"></label>
 <label class="c"><input id="f-trained" type="checkbox"><span>Finished adult training</span></label><label class="c"><input id="f-served" type="checkbox"><span>Served one season as an adult</span></label><label class="c"><input id="f-consent" type="checkbox"><span>Parental consent on file (under 21)</span></label><label class="c"><input id="f-reserve" type="checkbox"><span>On-call reserve (floods only)</span></label>
-<div class="row"><button class="go" id="f-save">Add person</button><button type="button" id="f-cancel" hidden>Cancel edit</button><span id="f-msg" class="soft" role="status"></span></div></form></details>
+<div class="row"><button class="go" id="f-save">Add person</button><button type="button" id="f-cancel" hidden>Cancel edit</button><button type="button" id="f-del" hidden>Delete this person</button><span id="f-msg" class="soft" role="status"></span></div></form></details>
 <div class="row" style="margin:16px 0 8px"><input id="q" type="search" placeholder="Search names or jobs" aria-label="Search people"></div>
 <table id="tbl"><thead><tr><th>Name</th><th>Age</th><th>Own job</th><th>Essential job</th><th>Status</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
 <div id="d-hand" hidden><h3>Handover</h3><p class="soft">Pair each leaver with a successor, then tick off what was passed on.</p><p id="h-due" style="margin-top:8px"></p>
 <form id="hf"><label>Leaver<select id="h-from"></select></label><label>Successor<select id="h-to"></select></label><div class="row"><button class="go">Start handover</button><span id="h-msg" class="soft" role="status"></span></div></form><div id="hands"></div></div><div id="d-skill" hidden><h3>Skills and refreshers</h3><p class="soft">Ask the trainer how long each skill stays current. The app warns you, but does not change who may serve.</p><ul class="list" id="sdue"></ul>
 <form id="sf"><label>Person<select id="s-p"></select></label><label>Skill<select id="s-k"></select></label><label>Date trained<input id="s-d" type="date" required></label><label>Refresh after (months)<input id="s-m" type="number" min="1" max="60" value="12" required></label><label>Trainer or assessor<input id="s-by" maxlength="60" autocomplete="off"></label><div class="row"><button class="go">Save skill</button></div></form>
 <div id="slist"></div></div><div id="d-paper" hidden><h3>Volunteer papers</h3><p class="soft">Ticks only. Do not store scans or ID numbers here. Ask the barangay which papers it needs.</p><p id="psum" style="margin-top:8px"></p><ul class="list" id="plist"></ul></div><div id="d-back" hidden><h3>Data backup</h3><p class="soft" style="max-width:65ch">Data stays in this browser only and is not locked or encrypted. To hand over to the next coordinator, save a backup, send it privately, and have them load it. Keep a printed roster at the barangay hall.</p>
-<div class="row" style="margin-top:8px"><button class="go" id="bfile">Save backup file</button><button id="bcopy">Copy backup</button><label style="display:flex;align-items:center;gap:8px">Load a backup file<input id="bin" type="file" accept=".json,application/json"></label></div>
+<div class="row" style="margin-top:8px"><button class="go" id="bfile">Save backup file</button><button id="install" hidden>Install this app</button><button id="bcopy">Copy backup</button><label style="display:flex;align-items:center;gap:8px">Load a backup file<input id="bin" type="file" accept=".json,application/json"></label></div>
 <textarea id="bk" aria-label="Backup text" placeholder="Or paste a backup here"></textarea><div class="row" style="margin-top:8px"><button id="bload">Load pasted backup</button><button id="bprint">Print roster</button><button id="bsample">Reset to sample team</button><button id="bempty">Start with an empty team</button></div><p id="bmsg" class="soft" role="status"></p></div>
 </div></section>
 
 <section id="birthdays" class="band" hidden><div class="in">
 <h2 id="find" tabindex="-1"></h2><p style="max-width:65ch;margin-top:8px">Anyone who turns 18 after the typhoon peak may graduate before the next one. Train them early, and invite them to stay on call.</p>
-<div class="two"><div><h3>Start training now</h3><small>Turning 18 within six months, no adult training yet</small><ul class="list" id="train"></ul></div>
+<div class="two"><div><h3>Start training now</h3><small>Turning 18 within six months. The month shows when they can take adult posts, once trained.</small><ul class="list" id="train"></ul></div>
 <div><h3>Already 18: invite to training</h3><small>Every step is their choice. Under-21s need parental consent.</small><ul class="list" id="invite"></ul></div></div>
 <div id="cwrap" class="part"><h3>Members aged 18 or over each month</h3><div id="chart" role="img"></div>
 <p class="keys"><span><i class="p"></i>Typhoon peak</span><span><i></i>Already 18 in June</span><span><i class="n"></i>Turned 18 since June</span></p></div>
@@ -223,10 +299,9 @@ html{scroll-padding:16px 0 90px}#lang,header .row{flex:none}
 
 <section id="records" class="band" hidden><div class="in">
 <h2 tabindex="-1">Drills and test calls</h2><p id="dsum" class="soft"></p>
-<form id="df"><label>Type<select id="d-t"></select></label><label>Date<input id="d-d" type="date" required></label>
+<ul class="list" id="drills"></ul><details id="d-drill"><summary>Record a drill or test call</summary><form id="df"><label>Type<select id="d-t"></select></label><label>Date<input id="d-d" type="date" required></label>
 <div style="grid-column:1/-1"><b style="font-size:14px">Who came or replied</b><div id="d-who" class="chips s"></div></div>
-<label>What went wrong<input id="d-w" maxlength="200" autocomplete="off"></label><label>Who will fix it<select id="d-o"></select></label><div class="row"><button class="go">Save drill</button><span id="d-m" class="soft" role="status"></span></div></form>
-<ul class="list" id="drills"></ul>
+<label>What went wrong<input id="d-w" maxlength="200" autocomplete="off"></label><label>Who will fix it<select id="d-o"></select></label><div class="row"><button class="go">Save drill</button><span id="d-m" class="soft" role="status"></span></div></form></details>
 <div class="part"><h2>Monthly report</h2><div class="row" style="margin-top:10px"><input id="r-m" type="month" aria-label="Report month"><button id="rprint">Print report</button></div><div id="rep" class="sheet"></div></div>
 <div class="part"><h2>Service record</h2><p class="soft">Hours come from sign-ins. An official must check and sign it. It is not a promise of school credit.</p><div class="row" style="margin-top:10px"><select id="v-p" aria-label="Person"></select><button id="vprint">Print record</button></div><div id="srv" class="sheet"></div></div>
 </div></section>

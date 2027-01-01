@@ -16,9 +16,9 @@ const PAPER={id:"Proof of age",privacy:"Privacy consent",conduct:"Code of conduc
 const DRILL={call:"Monthly test call",drill:"Drill"};
 const ALERT={none:["No alert",["Keep the weekly duties going.","Check that the kit and the printed roster are ready."]],
 yellow:["Yellow rainfall warning",["Watch official updates.","Check who is free today. Do not send anyone out."]],
-orange:["Orange rainfall warning, or river at 15 metres",["Send the standby message and enter the replies.","Propose a crew to the barangay's disaster lead.","No one leaves home until the barangay confirms."]],
-red:["Red rainfall warning, or river at 16 metres",["Send the crew the barangay has confirmed.","Call in under-18s only if they can arrive by 4 p.m. on dry streets with an escort.","Ask the city for help if the essential crew is not complete."]],
-forced:["Forced evacuation, or river at 18 metres",["Send the forced evacuation message.","Under-18s already on duty stay inside the centre with the shift adults.","Everyone else waits for the barangay's instruction."]]};
+orange:["Orange rainfall warning, or river at 15 m",["Send the standby message and enter the replies.","Propose a crew to the barangay's disaster lead.","No one leaves home until the barangay confirms."]],
+red:["Red rainfall warning, or river at 16 m",["Send the crew the barangay has confirmed.","Call in under-18s only if they can arrive by 4 p.m. on dry streets with an escort.","Ask the city for help if the essential crew is not complete."]],
+forced:["Forced evacuation, or river at 18 m",["Send the forced evacuation message.","Under-18s already on duty stay inside the centre with the shift adults.","Everyone else waits for the barangay's instruction."]]};
 const TASK={Before:{kit:"Check first-aid kit, radios, lights and rain gear",print:"Put a printed roster at the barangay hall",free:"Check who is free this week",centre:"Help the barangay prepare the evacuation centre*"},
 During:{standby:"Standby message sent",replies:"Replies entered",confirm:"Disaster lead confirmed the crew*",brief:"Short safety briefing given*",signin:"Everyone on duty signed in",count:"Family count updated every two hours",minors:"Under-18s relieved and home safely by 7 p.m.*"},
 After:{out:"Everyone signed out and safe",clean:"Equipment cleaned, counted and returned",review:"Review held within one week",report:"Report given to the barangay*",thanks:"Volunteers thanked"}};
@@ -159,12 +159,12 @@ const exposed=()=>on().some(l=>l.act==="flood"&&who(l.p)&&!isAdult(who(l.p)))&&!
 const ALARM="An under-18 is on flood duty without a shift lead and a first-aider. Fix this now.";
 function enter(p,act){const m=blocked(p,act);if(!m){S.log.push({id:uid("l"),p:p.id,act,in:Date.now(),out:null});commit()}return m}
 function drawTodo(){const t=Date.now(),d=iso(new Date()),w=monday(new Date()),NM=nowM(),o=[],add=(bad,text,v,s,to)=>o.push({bad,text,v,s,to});
-  if(!S.people.length){$("todo").innerHTML=`<li><button data-v="people" data-s="team" data-to="d-add">${esc(T("Add your first person"))}</button></li>`;return}
+  if(!S.people.length){$("tnow").textContent="";$("todo").innerHTML=`<li><button data-v="people" data-s="team" data-to="d-add">${esc(T("Add your first person"))}</button></li>`;return}
   if(exposed())add(1,T(ALARM),"week","","onduty");
   on().forEach(l=>{const m=warning(l,t);if(m&&!(exposed()&&!isAdult(who(l.p))))add(1,nm(l.p)+": "+m,"week","","onduty")});
   for(const k in DUTY)if(dutyDays(w,k).includes(d)){const x=S.weeks[w]?.[k]??{};if(!x.who)add(1,T("{x}: no one assigned.",{x:T(DUTY[k].n)}),"week","","p-duty");else if(!x.done&&offOn(x.who,d))add(1,T("{x}: {a} is not free today.",{x:T(DUTY[k].n),a:nm(x.who)}),"week","","p-duty")}
   const free=S.people.filter(p=>!offOn(p.id,d)),r=best(free,Object.fromEntries(free.map(p=>[p.id,"both"]))),n=free.filter(p=>isAdult(p)&&p.trained&&!need(p)).length;
-  add(!r.ok,r.ok?T("{n} trained adults are free today. Largest crew possible: {c}.",{n,c:T(r.c)}):T("{n} trained adults are free today. No safe crew is possible.",{n}),"week","","p-free");
+  $("tnow").textContent=r.ok?T("{n} trained adults are free today. Largest crew possible: {c}.",{n,c:T(r.c)}):"";if(!r.ok)add(1,T("{n} trained adults are free today. No safe crew is possible.",{n}),"week","","p-free");
   const c=(a,s,...z)=>{if(a)add(0,T(s,{n:a}),...z)};
   c(S.people.filter(need0).length,"Parental consent missing: {n}","people","paper");
   c(S.people.filter(p=>!p.trained&&t18(p)-NM<=6).length,"Turning 18 soon or already 18, not yet trained: {n}","birthdays");
@@ -172,7 +172,7 @@ function drawTodo(){const t=Date.now(),d=iso(new Date()),w=monday(new Date()),NM
   c(latest().filter(s=>due(s)<=d).length,"Expired skills: {n}","people","skill");
   c(S.drills.filter(x=>x.wrong&&!x.fixed).length,"Drill problems not fixed: {n}","records");
   if(stale())add(0,T("No backup in the last 7 days."),"people","back");
-  $("todo").innerHTML=o.map(x=>`<li><button class="${x.bad?"bad":""}" data-v="${x.v}" data-s="${x.s??""}" data-to="${x.to??""}">${esc(x.text)}</button></li>`).join("")}
+  $("todo").innerHTML=o.map(x=>`<li><button class="${x.bad?"bad":""}" data-v="${x.v}" data-s="${x.s??""}" data-to="${x.to??""}">${esc(x.text)}</button></li>`).join("")||`<li><span>${esc(T("Nothing needs attention today."))}</span></li>`}
 const need0=p=>need(p),stale=()=>!S.sample&&S.people.length>0&&Date.now()-S.saved>7*864e5;
 const leavers=()=>{const paired=new Set(S.hand.map(h=>h.from));return S.people.filter(p=>p.leaves&&ym(p.leaves)-nowM()<=6&&!p.reserve&&!paired.has(p.id))};
 function drawDuty(){const t=Date.now(),a=on();setSel("in-p",pOpts(names(p=>!a.some(l=>l.p===p.id)),"Choose a person"));setSel("in-a",opts(ACT));
@@ -209,16 +209,17 @@ function drawBirth(){const now=new Date(),NM=nowM(),s=now.getMonth()>=5?now.getF
   $("cwrap").hidden=!S.people.length;$("chart").setAttribute("aria-label",T("Members aged 18 or over each month")+": "+c.map((n,i)=>MN[L][(5+i)%12]+" "+n).join(", "));
   $("chart").innerHTML=c.map((n,i)=>{const m=(5+i)%12;return`<div class="m${m>=6&&m<=9?" peak":""}"><b>${n}</b><i class="new" style="height:${(n-b)/mx*190}px"></i><i class="base" style="height:${b/mx*190}px"></i><span>${MN[L][m]}</span></div>`}).join("");
   const li=(a,f)=>a.length?a.map(p=>`<li><b>${esc(p.name)}</b><span>${esc(f(p))}</span></li>`).join(""):`<li>${esc(T("No one right now"))}</li>`;
-  $("train").innerHTML=li(S.people.filter(p=>!p.trained&&!isAdult(p)&&t18(p)-NM<=6).sort((a,b)=>t18(a)-t18(b)),p=>T("can take adult posts from {m}, once trained",{m:label(t18(p))}));
+  $("train").innerHTML=li(S.people.filter(p=>!p.trained&&!isAdult(p)&&t18(p)-NM<=6).sort((a,b)=>t18(a)-t18(b)),p=>label(t18(p)));
   $("invite").innerHTML=li(S.people.filter(p=>!p.trained&&isAdult(p)),p=>T("18 since {m}",{m:label(t18(p)-1)}))}
 
 // ---- people, handover, skills, papers ----
 const due=s=>{const d=day(s.d),g=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+s.m);d.setDate(Math.min(g,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return iso(d)};
 const latest=()=>{const o={};S.skills.forEach(s=>{const k=s.p+" "+s.k;if(!o[k]||o[k].d<s.d)o[k]=s});return Object.values(o)};
 const papersFor=p=>Object.keys(PAPER).filter(k=>k!=="clearance"||isAdult(p));
+const full=p=>!need(p)&&papersFor(p).every(k=>S.papers[p.id]?.[k]);let filed=new Set(); // who was complete when the page opened, so rows never move under a finger
 const STEP={guide:"Role card written",video:"One-minute video saved",shared:"One duty shared",access:"Files and chat handed over"};
 function drawPeople(){const q=$("q").value.toLowerCase(),NM=nowM(),a=S.people.filter(p=>isAdult(p)).length,today=iso(new Date());$("ptitle").textContent=T("{n} people, {a} of them adults",{n:S.people.length,a});
-  $("tb").innerHTML=S.people.filter(p=>(p.name+" "+T(JOB[p.job])+" "+T(JOB[p.second])).toLowerCase().includes(q)).map(p=>`<tr><td data-l="${esc(T("Name"))}"><b>${esc(p.name)}</b></td><td data-l="${esc(T("Age"))}">${Math.floor((NM-ym(p.birth)-1)/12)}</td><td data-l="${esc(T("Own job"))}">${esc(T(JOB[p.job]))}</td><td data-l="${esc(T("Essential job"))}">${esc(T(JOB[p.second]))}${p.third?", "+esc(T(JOB[p.third])):""}</td><td data-l="${esc(T("Status"))}">${p.reserve?esc(T("Reserve"))+". ":""}${esc(need(p)?T("Needs parental consent"):!isAdult(p)?T("Support only until {m}",{m:label(t18(p))}):!p.trained?T("18, needs adult training"):can(p,"lead")?T("Adult, may lead"):p.served?T("Adult"):T("Adult, first season"))}</td><td><button data-e="${p.id}" aria-label="${esc(T("Edit"))} ${esc(p.name)}">${esc(T("Edit"))}</button> <button data-del="${p.id}" aria-label="${esc(T("Delete"))} ${esc(p.name)}">${esc(T("Delete"))}</button></td></tr>`).join("")||`<tr><td colspan="6">${esc(T("No one found. Add a person above."))}</td></tr>`;
+  $("tb").innerHTML=S.people.filter(p=>(p.name+" "+T(JOB[p.job])+" "+T(JOB[p.second])).toLowerCase().includes(q)).map(p=>`<tr><td data-l="${esc(T("Name"))}"><b>${esc(p.name)}</b></td><td data-l="${esc(T("Age"))}">${Math.floor((NM-ym(p.birth)-1)/12)}</td><td data-l="${esc(T("Own job"))}">${esc(T(JOB[p.job]))}</td><td data-l="${esc(T("Essential job"))}">${esc(T(JOB[p.second]))}${p.third?", "+esc(T(JOB[p.third])):""}</td><td data-l="${esc(T("Status"))}">${p.reserve?esc(T("Reserve"))+". ":""}${esc(need(p)?T("Needs parental consent"):!isAdult(p)?T("Support only until {m}",{m:label(t18(p))}):!p.trained?T("18, needs adult training"):can(p,"lead")?T("Adult, may lead"):p.served?T("Adult"):T("Adult, first season"))}</td><td><button data-e="${p.id}" aria-label="${esc(T("Edit"))} ${esc(p.name)}">${esc(T("Edit"))}</button></td></tr>`).join("")||`<tr><td colspan="6">${esc(T("No one found. Add a person above."))}</td></tr>`;
   const all=names(()=>true),soon=leavers();
   setSel("h-from",pOpts(all,"Choose a person"));setSel("h-to",pOpts(all,"Choose a person"));
   $("h-due").innerHTML=soon.length?`<span class="bad">${esc(T("Leaving within six months, no successor yet: {x}",{x:soon.map(p=>p.name).join(", ")}))}</span>`:esc(T("Everyone leaving soon has a successor."));
@@ -227,9 +228,9 @@ function drawPeople(){const q=$("q").value.toLowerCase(),NM=nowM(),a=S.people.fi
   const sk=latest().sort((x,y)=>due(x)<due(y)?-1:1),line=s=>{const e=due(s);return`<li><span><b>${esc(nm(s.p))}</b> · ${esc(T(SKILL[s.k]))}${s.by?`<br><small>${esc(T("Trainer"))}: ${esc(s.by)}</small>`:""}</span><span class="row"><span class="${e<=today?"bad":""}">${esc(e<=today?T("Expired {d}",{d:short(e)+" "+e.slice(0,4)}):T("Refresh by {d}",{d:short(e)+" "+e.slice(0,4)}))}</span><button data-sx="${s.id}">${esc(T("Remove"))}</button></span></li>`},near=sk.filter(s=>due(s)<=plus(today,60));
   $("sdue").innerHTML=near.map(line).join("")||`<li>${esc(T("No refreshers due in the next 60 days"))}</li>`;
   const rest=sk.filter(s=>!near.includes(s));$("slist").innerHTML=rest.length?`<h3>${esc(T("Up to date"))}</h3><ul class="list">${rest.map(line).join("")}</ul>`:"";
-  const full=p=>!need(p)&&papersFor(p).every(k=>S.papers[p.id]?.[k]);
-  $("psum").textContent=T("{n} of {t} people have every paper.",{n:S.people.filter(full).length,t:S.people.length});
-  $("plist").innerHTML=all.map(p=>`<li><span><b>${esc(p.name)}</b>${need(p)?`<br><span class="bad">${esc(T("Needs parental consent"))}</span>`:""}</span><span class="row">${papersFor(p).map(k=>`<button id="pp-${p.id}-${k}" data-pp="${p.id}" data-k="${k}" aria-pressed="${!!S.papers[p.id]?.[k]}">${S.papers[p.id]?.[k]?"✓ ":""}${esc(T(PAPER[k]))}</button>`).join("")}</span></li>`).join("")}
+    $("psum").textContent=T("{n} of {t} people have every paper.",{n:S.people.filter(full).length,t:S.people.length});
+  const prow=p=>`<li><span><b>${esc(p.name)}</b>${need(p)?`<br><span class="bad">${esc(T("Needs parental consent"))}</span>`:""}</span><span class="row">${papersFor(p).map(k=>`<button id="pp-${p.id}-${k}" data-pp="${p.id}" data-k="${k}" aria-pressed="${!!S.papers[p.id]?.[k]}">${S.papers[p.id]?.[k]?"✓ ":""}${esc(T(PAPER[k]))}</button>`).join("")}</span></li>`,a1=all.filter(p=>!filed.has(p.id)),a2=all.filter(p=>filed.has(p.id)),op=$("pdone")?.open;
+  $("plist").innerHTML=a1.map(prow).join("")+(a2.length?`<details id="pdone"${op?" open":""}><summary>${esc(T("Complete: {n}",{n:a2.length}))}</summary><ul class="list">${a2.map(prow).join("")}</ul></details>`:"")}
 
 // ---- records ----
 const ready=ids=>{const ps=ids.map(who).filter(Boolean);return safe(ps,CREWS[2][1],Object.fromEntries(ps.map(p=>[p.id,"both"])),nowM()).every(Boolean)};
@@ -246,7 +247,7 @@ function drawRecords(){const c=S.drills.filter(x=>x.t==="call");$("dsum").textCo
   setSel("v-p",pOpts(names(()=>true)));$("rep").innerHTML=report();$("srv").innerHTML=record()}
 
 const DRAW={week:drawWeek,callout:drawFlood,people:drawPeople,birthdays:drawBirth,records:drawRecords};
-function chrome_(){$("note").textContent=T(S.sample?"Sample team with made-up people.":"Your team, saved only in this browser.");$("strip").hidden=!S.sample;$("undobar").hidden=!gone;$("wbody").hidden=!S.people.length;
+function chrome_(){$("note").textContent=T(S.sample?"Sample team with made-up people.":"Your team, saved only in this browser.");$("strip").hidden=!S.sample;$("undobar").hidden=!gone;["wbody","p-who","p-crew"].forEach(i=>$(i).hidden=!S.people.length);
   const m=exposed()?T(ALARM):!saveOK?T("This browser is not saving changes. Save a backup file now."):"";$("banner").hidden=!m;if($("banner").textContent!==m)$("banner").textContent=m}
 function draw(){const id=document.activeElement?.id,had=document.activeElement!==document.body;fields();drawFlood();if(cur!=="callout")DRAW[cur]();chrome_();
   if(had&&document.activeElement===document.body)($(id)&&!$(id).disabled&&$(id).offsetParent?$(id):$(cur).querySelector("h2[tabindex]"))?.focus({preventScroll:true})}
@@ -254,14 +255,16 @@ const commit=()=>{save();draw()};
 const undoable=f=>{const b=JSON.stringify(S);f();gone=b;save(true);draw();redraft()};
 
 // ---- events ----
+// a second tap within 0.6 s on a button that removes, clears or signs out is treated as an accident
+let hit=-1e3;addEventListener("click",e=>{if(!e.target.closest?.("[data-out],[data-rm],[data-hx],[data-sx],[data-dx],#f-del,#own,#bempty,#bsample"))return;if(e.timeStamp-hit<600){e.stopPropagation();e.preventDefault();return}hit=e.timeStamp},true);
 const VS=["week","callout","people","birthdays","records"];
 const SUB=["team","hand","skill","paper","back"];let subv="team";
-function sub(s){subv=SUB.includes(s)?s:"team";SUB.forEach(x=>$("d-"+x).hidden=x!==subv);document.querySelectorAll("#subnav button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===subv))}
+function sub(s){filed=new Set(S.people.filter(full).map(p=>p.id));if(s==="paper")drawPeople();subv=SUB.includes(s)?s:"team";SUB.forEach(x=>$("d-"+x).hidden=x!==subv);document.querySelectorAll("#subnav button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===subv))}
 function view(v){cur=VS.includes(v)?v:"week";note=null;disarm();["wmsg","in-m","crew-m","of-m","f-msg","h-msg","bmsg","d-m","rec-m"].forEach(i=>$(i).textContent="");VS.forEach(x=>$(x).hidden=x!==cur);document.querySelectorAll("nav button").forEach(b=>b.dataset.v===cur?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));draw()}
-const open_=(v,s,to)=>{view(v);if(s)sub(s);try{history.replaceState(null,"","#"+v)}catch(x){}const e=to?$(to):$(v).querySelector("h2[tabindex]");if(e?.tagName==="DETAILS")e.open=true;if(to)e.scrollIntoView();else scrollTo(0,$("strip").hidden?0:0);(e?.matches("[tabindex],details")?e.querySelector("input")??e:null)?.focus({preventScroll:true})};
+const open_=(v,s,to)=>{view(v);if(s)sub(s);try{history[/^#(?!week)/.test(location.hash)?"replaceState":"pushState"](null,"","#"+v)}catch(x){}const e=to?$(to):$(v).querySelector("h2[tabindex]");if(e?.tagName==="DETAILS")e.open=true;if(to)e.scrollIntoView();else scrollTo(0,0);(e?.matches("[tabindex],details")?e.querySelector("input")??e:null)?.focus({preventScroll:true})};
 $("todo").onclick=e=>{const b=e.target.closest("button");if(b)open_(b.dataset.v,b.dataset.s,b.dataset.to)};
-$("subnav").onclick=e=>{const s=e.target.dataset.s;if(s)sub(s)};$("see").onclick=()=>{$("p-crew").scrollIntoView();$("cname").focus({preventScroll:true})};
-document.querySelector("nav").onclick=e=>{const v=e.target.dataset.v;if(v){view(v);scrollTo(0,0);try{history.replaceState(null,"","#"+v)}catch(x){}}};addEventListener("hashchange",()=>view(location.hash.slice(1)));
+$("subnav").onclick=e=>{const s=e.target.dataset.s;if(s)sub(s)};$("see").onclick=()=>{if(S.flood.alert!=="forced"&&$("tpl").value!=="crew"){$("tpl").value="crew";draft()}$("p-crew").scrollIntoView();$("cname").focus({preventScroll:true})};
+document.querySelector("nav").onclick=e=>{const v=e.target.dataset.v;if(v){view(v);scrollTo(0,0);try{history[/^#(?!week)/.test(location.hash)?"replaceState":"pushState"](null,"","#"+v)}catch(x){}}};addEventListener("hashchange",()=>view(location.hash.slice(1)));
 $("lang").onclick=()=>{L=L==="en"?"fil":"en";note=null;try{localStorage.setItem("pasabantay-lang",L)}catch(e){}statics();draw();draft()};
 const copy=async(t,b)=>{const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent=T("Copied")}catch(e){b.textContent=T("Select the text and copy it")}setTimeout(()=>b.textContent=o,2200)};
 const print_=h=>{$("paper").innerHTML=h;print()};
@@ -270,31 +273,32 @@ $("fill").onclick=()=>{const m=fill();commit();$("wmsg").textContent=m};
 $("duties").onchange=e=>{const{k,r}=e.target.dataset;if(!k)return;const d=slot(week,k);d[r]=r==="done"?e.target.checked:e.target.value;if(!d.who)d.done=false;note=null;commit()};
 $("duties").onclick=e=>{const k=e.target.dataset.swap;if(k){const m=swap(k);note={k,w:week,m};commit();$("w-"+k+"-who").focus()}};
 $("wprint").onclick=()=>print_(H1(T("Weekly duties")+": "+short(week)+" – "+short(plus(week,6)))+tab(["Duty","Person","Backup"],Object.keys(DUTY).map(k=>{const d=S.weeks[week]?.[k]??{};return[T(DUTY[k].n),d.who?nm(d.who):T("No one"),d.back?nm(d.back):"–"]})));
+$("of-a").onchange=()=>{if($("of-b").value<$("of-a").value)$("of-b").value=$("of-a").value};
 $("of").onsubmit=e=>{e.preventDefault();const a=$("of-a").value,b=$("of-b").value,r=$("of-r").value,v=$("of-p").value;$("of-m").className="bad";if(!v){$("of-m").textContent=T("Choose a person.");return}if(!DAY.test(a)||!DAY.test(b)||b<a||plus(a,92)<b){$("of-m").textContent=T("Choose an end date after the start, up to three months.");return}
-  const ids=v==="*minors"?S.people.filter(p=>!isAdult(p)).map(p=>p.id):[v];ids.forEach(i=>{for(let d=a;d<=b;d=plus(d,1))if(r==="free")delete S.off[i]?.[d];else(S.off[i]??={})[d]=r});commit();$("of-m").className="ok";$("of-m").textContent=T("Saved for {n} people.",{n:ids.length})};
+  const ids=v==="*minors"?S.people.filter(p=>!isAdult(p)).map(p=>p.id):[v];ids.forEach(i=>{for(let d=a;d<=b;d=plus(d,1))if(r==="free")delete S.off[i]?.[d];else(S.off[i]??={})[d]=r});week=monday(day(a));commit();$("of-m").className="ok";$("of-m").textContent=T("Saved for {n} people.",{n:ids.length})};
 $("cal").onclick=e=>{const{p,d}=e.target.dataset;if(!p)return;const o=S.off[p]??={},n={exam:"work",work:"away",away:null}[o[d]];if(!o[d])o[d]="exam";else if(n)o[d]=n;else delete o[d];commit()};
-$("inf").onsubmit=e=>{e.preventDefault();const p=who($("in-p").value);$("in-m").textContent=p?enter(p,$("in-a").value):T("Choose a person.")};
+$("inf").onsubmit=e=>{e.preventDefault();const p=who($("in-p").value);const m=p?enter(p,$("in-a").value):T("Choose a person.");$("in-m").className=m?"bad":"ok";$("in-m").textContent=m||"✓ "+p.name+": "+T("On duty")};
 $("posts").onclick=e=>{const p=who(e.target.dataset.in);if(p)$("crew-m").textContent=enter(p,"flood")};
 $("onduty").onclick=e=>{const l=S.log.find(x=>x.id===e.target.dataset.out);if(l){l.out=Math.max(l.in,Date.now());commit()}};
 $("recent").onchange=e=>{const l=S.log.find(x=>x.id===e.target.dataset.fix);if(!l)return;const t=+new Date(e.target.value);const ok=t>=l.in&&t<=Date.now();if(ok)l.out=t;e.target.blur();commit();$("rec-m").textContent=ok?"":T("The finish time must be after the start and not in the future.")};
 $("recent").onclick=e=>{const i=e.target.dataset.rm;if(i){e.target.blur();undoable(()=>S.log=S.log.filter(x=>x.id!==i))}};
-$("alert").onchange=e=>{S.flood.alert=e.target.value;commit();$("tpl").value={red:"crew",forced:"forced"}[S.flood.alert]??"standby";draft()};$("tasks").onchange=e=>{const k=e.target.dataset.task;if(k){if(e.target.checked)S.flood.done[k]=true;else delete S.flood.done[k];commit()}};
+$("alert").onchange=e=>{S.flood.alert=e.target.value;commit();const v={red:"crew",forced:"forced"}[S.flood.alert]??"standby";if($("tpl").value===v)redraft();else{$("tpl").value=v;draft()}};$("tasks").onchange=e=>{const k=e.target.dataset.task;if(k){if(e.target.checked)S.flood.done[k]=true;else delete S.flood.done[k];commit()}};
 $("who").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=b.dataset.id,n={both:"day",day:"night",night:null}[S.yes[i]];if(!S.yes[i])S.yes[i]="both";else if(n)S.yes[i]=n;else delete S.yes[i];commit();redraft()};
 $("clear").onclick=()=>undoable(()=>S.yes={});
-$("tpl").onchange=draft;$("mcopy").onclick=e=>copy($("msg").value,e.target);
+$("tpl").onchange=draft;$("mcopy").onclick=async e=>{const b=e.target,m=$("msg").value.match(/\[[^\]]+\]/);if(m){$("msg").focus();$("msg").setSelectionRange(m.index,m.index+m[0].length);$("m-m").textContent=T("Fill in the words in [brackets] first, then copy.");return}$("m-m").textContent="";copy($("msg").value,b)};
 $("msms").onclick=()=>{location.href="sms:"+(/iPhone|iPad/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent($("msg").value)};
 if(navigator.share){$("mshare").hidden=false;$("mshare").onclick=()=>navigator.share({text:$("msg").value}).catch(()=>{})}
 const F=["name","birth","job","second","third","busy","leaves"],C=["trained","served","consent","reserve"];
-function stop(){edit=null;$("f").reset();$("f-save").textContent=T("Add person");$("f-cancel").hidden=true}
+function stop(){edit=null;$("f").reset();$("f-save").textContent=T("Add person");$("f-cancel").hidden=$("f-del").hidden=true}
 $("f").onsubmit=e=>{e.preventDefault();const p={id:edit??uid("p")};F.forEach(k=>p[k]=$("f-"+k).value.trim());C.forEach(k=>p[k]=$("f-"+k).checked);
   if(p.job===p.second){$("f-msg").textContent=T("Choose an essential job different from their own job.");return}
   if(!valid([p])||!p.name||(p.leaves&&!MONTH.test(p.leaves))){$("f-msg").textContent=T("Use a birth month like 2009-08.");return}
-  const i=S.people.findIndex(x=>x.id===edit);if(i>=0)S.people[i]=p;else S.people.push(p);stop();commit();$("f-msg").textContent=T("{a} saved.",{a:p.name})};
-$("f-cancel").onclick=stop;$("q").oninput=drawPeople;
-$("tb").onclick=e=>{const d=e.target.dataset;if(d.e){const p=who(d.e);edit=p.id;F.forEach(k=>$("f-"+k).value=p[k]??"");C.forEach(k=>$("f-"+k).checked=!!p[k]);$("f-save").textContent=T("Save changes");$("f-cancel").hidden=false;$("d-add").open=true;$("f-name").focus();$("d-add").scrollIntoView()}
-  if(d.del){const i=d.del;if(edit===i)stop();picked.delete(i);undoable(()=>{S.people=S.people.filter(p=>p.id!==i);S.log=S.log.filter(l=>l.out||l.p!==i);S=clean(S)})}};
+  const i=S.people.findIndex(x=>x.id===edit);if(i>=0)S.people[i]=p;else S.people.push(p);stop();commit();$("f-msg").textContent=T("{a} saved.",{a:p.name});if(i>=0){$("d-add").open=false;document.querySelector(`[data-e="${p.id}"]`)?.scrollIntoView({block:"center"})}};
+$("f-cancel").onclick=stop;$("q").oninput=()=>{drawPeople();$("q").scrollIntoView()};
+$("tb").onclick=e=>{const d=e.target.dataset;if(d.e){const p=who(d.e);edit=p.id;F.forEach(k=>$("f-"+k).value=p[k]??"");C.forEach(k=>$("f-"+k).checked=!!p[k]);$("f-save").textContent=T("Save changes");$("f-cancel").hidden=$("f-del").hidden=false;$("d-add").open=true;$("f-name").focus();$("d-add").scrollIntoView()}};
+$("f-del").onclick=()=>{const i=edit;if(!i)return;stop();$("d-add").open=false;picked.delete(i);undoable(()=>{S.people=S.people.filter(p=>p.id!==i);S.log=S.log.filter(l=>l.out||l.p!==i);S=clean(S)})};
 $("undo").onclick=()=>{if(gone){S=JSON.parse(gone);commit();redraft()}};
-$("hf").onsubmit=e=>{e.preventDefault();const a=$("h-from").value,b=$("h-to").value;if(!a||!b||a===b){$("h-msg").textContent=T("Choose two different people.");return}if(S.hand.some(h=>h.from===a)){$("h-msg").textContent=T("This leaver already has a handover.");return}S.hand.push({id:uid("h"),from:a,to:b,card:"",guide:false,video:false,shared:false,access:false});$("h-msg").textContent="";commit()};
+$("hf").onsubmit=e=>{e.preventDefault();const a=$("h-from").value,b=$("h-to").value;if(!a||!b||a===b){$("h-msg").textContent=T("Choose two different people.");return}if(S.hand.some(h=>h.from===a)){$("h-msg").textContent=T("This leaver already has a handover.");return}S.hand.push({id:uid("h"),from:a,to:b,card:"",guide:false,video:false,shared:false,access:false});$("h-msg").textContent="";commit();$(S.hand.at(-1).id+"-guide").closest(".box").scrollIntoView()};
 $("hands").onchange=e=>{const h=S.hand.find(x=>x.id===e.target.dataset.h);if(!h)return;if(e.target.dataset.s)h[e.target.dataset.s]=e.target.checked;else h.card=e.target.value;commit()};
 $("hands").oninput=e=>{const h=S.hand.find(x=>x.id===e.target.dataset.h);if(h&&!e.target.dataset.s){h.card=e.target.value;save()}};
 $("hands").onclick=e=>{const d=e.target.dataset,h=S.hand.find(x=>x.id===(d.hp||d.hr||d.hx));if(!h)return;if(d.hp)print_(H1(T("Role card")+": "+T(JOB[who(h.from).job]))+`<p>${esc(nm(h.from))} → ${esc(nm(h.to))}</p><p style="white-space:pre-wrap;margin-top:12px">${esc(h.card)}</p>`);if(d.hr){who(h.from).reserve=true;commit()}if(d.hx)undoable(()=>S.hand=S.hand.filter(x=>x!==h))};
@@ -309,7 +313,7 @@ const backup=()=>{S.saved=Date.now();commit();return JSON.stringify(S)};
 $("bcopy").onclick=e=>{const t=backup();$("bk").value=t;copy(t,e.target);$("bmsg").textContent=T("Backup copied. Keep it somewhere private.")};
 $("bfile").onclick=()=>{const u=URL.createObjectURL(new Blob([backup()],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="pasa-bantay-"+iso(new Date())+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1e4);$("bmsg").textContent=T("Backup file saved. Keep it somewhere private.")};
 $("bprint").onclick=()=>print_(H1(T("Volunteer roster")+", "+short(iso(new Date())))+tab(["Name","Own job","Essential job","Status"],S.people.map(p=>[p.name,T(JOB[p.job]),T(JOB[p.second])+(p.third?", "+T(JOB[p.third]):""),T(isAdult(p)?(p.trained?"Adult":"18, needs adult training"):"Under 18")+(p.reserve?", "+T("Reserve"):"")])));
-const replace=(o,m)=>{S=o;picked.clear();stop();disarm();commit();$("bmsg").textContent=m;navigator.storage?.persist?.().catch?.(()=>{})};
+const replace=(o,m)=>{const b=JSON.stringify(S);S=o;picked.clear();stop();disarm();commit();gone=b;draw();$("bmsg").textContent=m;navigator.storage?.persist?.().catch?.(()=>{})};
 const twice=(k,f,b)=>{if(armed===k)return f();armed=k;$("bmsg").textContent=T("This replaces the current team. Save a backup first, then press again: {b}",{b:T(b)})};
 function load(t){let o=null;try{o=clean(JSON.parse(t))}catch(e){}if(!o){$("bmsg").textContent=T("That is not a Pasa-Bantay backup. Nothing was changed.");return}
   twice("load"+t,()=>{replace(o,T("{n} people loaded.",{n:o.people.length}))},"Load pasted backup")}

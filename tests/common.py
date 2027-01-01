@@ -21,7 +21,7 @@ def sign(g,who,act="flood"):
     "returns the refusal text, or an empty string when signed in"
     go(g,"week"); g.evaluate("document.querySelector('#d-in').open=true")
     if g.locator(f"#in-p option[value={who}]").count()==0: return "not offered"
-    g.select_option("#in-p",who); g.select_option("#in-a",act); g.click("#inf button.go"); return g.inner_text("#in-m")
+    g.select_option("#in-p",who); g.select_option("#in-a",act); g.click("#inf button.go"); m=g.inner_text("#in-m"); return "" if m.startswith("✓") else m
 def out(g,who):
     i=next(l["id"] for l in data(g)["log"] if l["p"]==who and not l["out"]); g.click(f"#o-{i}")
 def run(tests):
