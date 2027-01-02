@@ -11,7 +11,7 @@ def crew_rules():
         tap(g,"s0"); tap(g,"s6"); assert no(g)==3,"two adults on the day shift allow one minor"
         clear(g)
         for i in("s0","s1","s6","s7"): tap(g,i,2)
-        g.click("#st-3"); t=g.inner_text("#posts").replace("\n"," "); assert "Shift lead, night Empty" in t,t
+        g.click("#st-3"); t=g.inner_text("#posts").replace("\n"," "); assert "Shift lead, night Not replied yet" in t and g.locator("#posts .no").count()>=2,t
         clear(g); [tap(g,f"s{i}") for i in range(30) if g.is_enabled(f"#y-s{i}")]; assert no(g)==0 and "Lean" in g.inner_text("#cname"),g.inner_text("#crew")
         go(g,"people"); g.click("[data-e=s2]"); g.select_option("#f-third","evac"); g.click("#f-save"); go(g,"callout"); assert "Full" in g.inner_text("#cname") and g.locator("#posts > div").count()==14
 def birthday_boundary():

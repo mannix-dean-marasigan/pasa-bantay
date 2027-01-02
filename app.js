@@ -74,10 +74,10 @@ const valid=a=>Array.isArray(a)&&a.every(p=>p&&typeof p.name==="string"&&MONTH.t
 function clean(d){ // accepts old backups (a plain list of people) and new ones; drops anything malformed
   if(Array.isArray(d))d={people:d.map((p,i)=>({...p,id:"b"+i}))};
   d=obj(d);if(!valid(d.people)||!d.people.every(p=>ID.test(p.id)&&!(p.id in {}))||new Set(d.people.map(p=>p.id)).size!==d.people.length)return null;
-  const o={v:3,sample:!!d.sample,saved:Number(d.saved)||0,yes:{},off:{},weeks:{},log:[],hand:[],skills:[],papers:{},drills:[],flood:{alert:pick1(obj(d.flood).alert,ALERT,"none"),done:{}}};
+  const o={v:3,sample:!!d.sample,saved:Number(d.saved)||0,yes:{},no:{},off:{},weeks:{},log:[],hand:[],skills:[],papers:{},drills:[],flood:{alert:pick1(obj(d.flood).alert,ALERT,"none"),done:{}}};
   o.people=d.people.map(p=>({id:p.id,name:str(p.name,40),birth:p.birth,job:p.job,second:p.second,third:p.third||"",busy:str(p.busy,60),leaves:MONTH.test(p.leaves)?p.leaves:"",trained:!!p.trained,served:!!p.served,consent:!!p.consent,reserve:!!p.reserve}));
   const has=new Set(o.people.map(p=>p.id)),any=i=>typeof i==="string"&&ID.test(i)?i:"",known=i=>has.has(i)?i:"";
-  for(const i of has){const y=obj(d.yes)[i];if(y===true)o.yes[i]="both";else if(["both","day","night"].includes(y))o.yes[i]=y;
+  for(const i of has){const y=obj(d.yes)[i];if(y===true)o.yes[i]="both";else if(["both","day","night"].includes(y))o.yes[i]=y;else if(obj(d.no)[i]===true)o.no[i]=true;
     for(const[k,r]of Object.entries(obj(obj(d.off)[i])))if(DAY.test(k)&&Object.hasOwn(WHY,r))(o.off[i]??={})[k]=r;
     for(const k in PAPER)if(obj(obj(d.papers)[i])[k])(o.papers[i]??={})[k]=true}
   for(const[w,x]of Object.entries(obj(d.weeks)))if(DAY.test(w))for(const k in DUTY){const y=obj(obj(x)[k]);if(y.who||y.back||y.done)(o.weeks[w]??={})[k]={who:y.done?any(y.who):known(y.who),back:known(y.back),done:!!y.done&&!!any(y.who)}}
@@ -127,8 +127,13 @@ function fill(){let miss=[];for(const k in DUTY){const d=slot(week,k);if(d.done)
   return miss.length?T("Everyone free already has a duty. Choose someone yourself for: {x}.",{x:miss.join("; ")}):T("Duties filled. Change any name you like.")}
 function swap(k){const d=slot(week,k),old=d.who;if(d.back&&!clash(week,k,d.back)&&!need(who(d.back),ym(week))&&!left(who(d.back),week)&&monthLoad(d.back,week,k)<MAX_DUTY){d.who=d.back;d.back=pick(week,k,[d.who,old],true)}else{const n=pick(week,k,[old,d.back]);if(!n)return T("No one else is free. {a} keeps this duty until you choose someone.",{a:nm(old)});d.who=n;if(d.who&&(!d.back||clash(week,k,d.back)))d.back=pick(week,k,[d.who,old],true)}
   return T("{a} now has this duty.",{a:nm(d.who)})+(d.back?"":" "+T("Choose a new backup."))}
-function drawWeek(){const end=plus(week,6);$("wtitle").textContent=(week===monday(new Date())?T("This week")+": ":"")+short(week)+" – "+short(end);
-  const today0=iso(new Date());
+let memo=new Map(),memoP="";
+function dayCrew(d){const off=S.people.filter(p=>offOn(p.id,d)).map(p=>p.id),m=ym(d),k=m+"|"+off.join();if(memo.has(k))return memo.get(k); // same month and same people away give the same answer
+  const free=S.people.filter(p=>!offOn(p.id,d)),r=best(free,Object.fromEntries(free.map(p=>[p.id,"both"])),m),o={ok:r.ok,c:r.c,rank:r.ok?CREWS.findIndex(x=>x[0]===r.c):3,a:free.filter(p=>isAdult(p,m)&&p.trained&&!need(p,m)).length};memo.set(k,o);return o}
+function drawAhead(){const w0=monday(new Date());$("ahead").innerHTML=[1,2,3,4,5,6].map(n=>{const w=plus(w0,n*7),ds=[...Array(DAYS)].map((_,i)=>({d:plus(w,i),...dayCrew(plus(w,i))})),b=[...ds].sort((x,y)=>y.rank-x.rank||x.a-y.a||(x.d<y.d?-1:1))[0],v={d:wd(b.d),n:b.a,c:b.ok?T("largest crew {c}",{c:T(b.c)}):T("no safe crew")};
+  return`<li class="tap"><button id="ah-${n}" data-w="${w}"><i class="dot${b.ok?"":" bad"}"></i><span><b>${short(w)} – ${short(plus(w,6))}</b><small class="${b.ok?"":"bad"}">${esc(ds.every(x=>x.rank===b.rank&&x.a===b.a)?T("Every day: {n} trained adults, {c}.",v):T("Weakest day: {d}. {n} trained adults, {c}.",v))}</small></span></button></li>`}).join("")}
+function drawWeek(){const pk_=JSON.stringify(S.people);if(pk_!==memoP){memo.clear();memoP=pk_}if(wsub==="free")drawAhead();drawLive();const end=plus(week,6);$("wtitle").textContent=(week===monday(new Date())?T("This week")+": ":"")+short(week)+" – "+short(end);
+  const today0=iso(new Date());$("fwk").textContent=$("wtitle").textContent;
   $("duties").innerHTML=Object.keys(DUTY).map((k,i)=>{const d=S.weeks[week]?.[k]??{},c=d.who&&clash(week,k,d.who),b=d.back&&clash(week,k,d.back),out=[];
     if(!d.who)out.push(`<span class="bad">${esc(T("No one assigned"))}</span>`);
     if(who(d.who)&&!d.back&&!d.done)out.push(`<span class="soft">${esc(T("No backup yet"))}</span>`);
@@ -139,7 +144,7 @@ function drawWeek(){const end=plus(week,6);$("wtitle").textContent=(week===monda
     if(who(d.who)&&monthLoad(d.who,week,k)>=MAX_DUTY)out.push(`<span class="bad">${esc(T("{a} already has two duties this month.",{a:nm(d.who)}))}</span>`);
     const per=(r,l)=>{const p=who(d[r]);return`<button class="per" id="w-${k}-${r}" data-pick="${k}" data-r="${r}" aria-label="${esc(T(l))}: ${esc(p?p.name:T("No one"))}">${av(p)}<span><small>${esc(T(l))}</small>${esc(p?p.name:d[r]?T("Former member"):T("Choose"))}</span></button>`},[t1,...t2]=T(DUTY[k].n).split(", ");
     return`<div class="card duty"><div class="dh"><div><b>${esc(t1)}</b><small>${esc(t2.join(", "))}</small></div><label class="c"><input type="checkbox" id="w-${k}-done" data-k="${k}" data-r="done"${d.done?" checked":""}${d.who?"":" disabled"}><span>${esc(T("Done"))}</span></label></div><div class="pair">${per("who","Person")}${per("back","Backup")}</div>${note?.k===k&&note.w===week?`<div class="ok" role="status">${esc(note.m)}</div>`:""}${out.map(x=>`<div>${x}</div>`).join("")}${d.who&&(c||monthLoad(d.who,week,k)>=MAX_DUTY)?`<button id="w-${k}-swap" data-swap="${k}" style="width:100%">${esc(T("Find a swap"))}</button>`:""}</div>`}).join("");
-  $("days").innerHTML=[...Array(DAYS)].map((_,n)=>{const d=plus(week,n),m=ym(d),free=S.people.filter(p=>!offOn(p.id,d)),r=best(free,Object.fromEntries(free.map(p=>[p.id,"both"])),m),a=free.filter(p=>isAdult(p,m)&&p.trained&&!need(p,m)).length;
+  $("days").innerHTML=[...Array(DAYS)].map((_,n)=>{const d=plus(week,n),r=dayCrew(d),a=r.a;
     return`<div class="${r.ok?"":"thin"}${d<today0?" past":d===today0?" now":""}"${d===today0?' aria-current="date"':""}>${wd(d)} ${day(d).getDate()}<b>${a}</b>${r.ok?esc(T(r.c)):`<span class="bad">${esc(T("No safe crew"))}</span>`}</div>`}).join("");
   setSel("of-p",`<option value="">${esc(T("Choose a person"))}</option><option value="*minors">${esc(T("Everyone under 18"))}</option>`+pOpts(names(()=>true)));setSel("of-r",opts(WHY,x=>x[0])+`<option value="free">${esc(T("Free again"))}</option>`);
   $("cal").innerHTML=`<span></span>${[...Array(DAYS)].map((_,n)=>`<span class="h">${wd(plus(week,n))}</span>`).join("")}`+names(()=>true).map(p=>`<span>${esc(p.name)}</span>`+[...Array(DAYS)].map((_,n)=>{const d=plus(week,n),r=offOn(p.id,d);return`<button id="c-${p.id}-${n}" data-p="${p.id}" data-d="${d}" class="${r?"x":""}" aria-label="${esc(p.name)}, ${wd(d)}: ${esc(T(r?WHY[r][0]:"Free"))}">${r?WHY[r][1]:""}</button>`}).join("")).join("");
@@ -178,6 +183,8 @@ function warning(l,t){const p=who(l.p);if(!p)return"";if(need(p))return T("{a} n
 const exposed=()=>on().some(l=>l.act==="flood"&&who(l.p)&&!isAdult(who(l.p)))&&!covered();
 const ALARM="An under-18 is on flood duty without a shift lead and a first-aider. Fix this now.";
 function enter(p,act,post=""){const m=blocked(p,act);if(!m){S.log.push({id:uid("l"),p:p.id,act,in:Date.now(),out:null,post});commit()}return m}
+function drawLive(){const f=S.flood.alert,n=k=>S.people.filter(RF[k][1]).length;$("live").hidden=f==="none"||!S.people.length;if(f==="none")return;const r=crewNow();
+  $("live").innerHTML=`<span><b>${esc(T(ALERT[f][0]))}</b><small>${esc(f==="forced"?T("Forced evacuation: send no one"):r.ok?T(r.c+" crew can be proposed"):T("Essential crew is not complete"))}</small><small>${esc(T("{a} said yes, {b} no reply, {c} on flood duty",{a:n("yes"),b:n("wait"),c:on().filter(l=>l.act==="flood").length}))}</small></span>`}
 function drawTodo(){const t=Date.now(),d=iso(new Date()),w=monday(new Date()),NM=nowM(),o=[],add=(bad,text,v,s,to)=>o.push({bad,text,v,s,to});
   if(!S.people.length){$("tnow").textContent="";$("more").hidden=true;$("todo").innerHTML=`<li class="tap"><button data-v="people" data-s="team" data-to="d-add"><span>${esc(T("Add your first person"))}</span></button></li>`;return}
   if(exposed())add(1,T(ALARM),"week","on");
@@ -205,6 +212,13 @@ function drawDuty(){const t=Date.now(),a=on();setSel("in-p",pOpts(names(p=>!a.so
 
 // ---- flood ----
 const crewPool=()=>S.people.filter(p=>S.yes[p.id]&&usable(p)&&!resting(p));
+// people who could serve but have not answered; anyone on duty or back from a flood shift in the last 24 hours is left alone
+const waiting=p=>usable(p)&&!S.yes[p.id]&&!S.no[p.id]&&!S.log.some(l=>l.p===p.id&&(!l.out||(l.act==="flood"&&Date.now()-l.out<24*H)));
+const RF={all:["All",()=>true],wait:["No reply",waiting],yes:["Yes",p=>usable(p)&&!!S.yes[p.id]],no:["Not coming",p=>usable(p)&&!!S.no[p.id]]};
+let rf="all",rset=null;const setRf=f=>{rf=f;rset=f==="all"?null:new Set(S.people.filter(RF[f][1]).map(p=>p.id))}; // the list is fixed when a filter is tapped, so names never move under a finger
+// who to ask for an empty post: has not answered, is free today and may do this job now
+function askFor(r,i){const t=Date.now(),d=iso(new Date()),j=r.s[i],night=shift(r.s,i)==="night",two=["lead","aid"].every(x=>r.a[r.s.indexOf(x)]),late=isNight(t)||new Date(t)>new Date(t).setHours(ARRIVE,0,0,0);
+  return S.people.filter(p=>waiting(p)&&can(p,j)&&!resting(p)&&!offOn(p.id,d)&&(isAdult(p)||(!night&&two&&!late))).sort((a,b)=>(b.job===j)-(a.job===j)||a.name.localeCompare(b.name)).slice(0,3)}
 const crewNow=()=>{pins=Object.fromEntries(on().filter(l=>l.act==="flood"&&l.post).map(l=>[l.p,l.post]));const r=best(crewPool());pins={};return r};
 function drawFlood(){const forced=S.flood.alert==="forced",duty=new Set(on().map(l=>l.p));document.documentElement.dataset.alert=S.flood.alert;
   const DOT={none:"#9aa1a8",yellow:"#f2c200",orange:"#f07d00",red:"#d3261d",forced:"#7d0f0a"};$("alert").innerHTML=Object.entries(ALERT).map(([k,v])=>`<label class="opt"><input type="radio" name="al" id="al-${k}" value="${k}"${S.flood.alert===k?" checked":""}><span>${esc(T(v[0]))}</span><em style="background:${DOT[k]}"></em></label>`).join("");$("alname").textContent=T(ALERT[S.flood.alert][0]);
@@ -212,19 +226,22 @@ function drawFlood(){const forced=S.flood.alert==="forced",duty=new Set(on().map
   $("acts").innerHTML=`<h3>${esc(T("What the team does"))}</h3><ul>${ALERT[S.flood.alert][1].map(x=>`<li>${esc(T(x))}</li>`).join("")}</ul>`;
   $("tasks").innerHTML=Object.entries(TASK).map(([ph,o])=>{const n=Object.keys(o).filter(k=>S.flood.done[k]).length;return`<details id="ph-${ph}"${$("ph-"+ph)?.open??ph==="Before"?" open":""}><summary>${esc(T(ph))} (${n}/${Object.keys(o).length})</summary>${Object.entries(o).map(([k,v])=>`<label class="c"><input type="checkbox" id="k-${k}" data-task="${k}"${S.flood.done[k]?" checked":""}><span>${esc(T(v.replace("*","")))}${v.endsWith("*")?` <small>${esc(T("(adults only)"))}</small>`:""}</span></label>`).join("")}</details>`}).join("");
   const today=iso(new Date()),y=crewPool(),r=crewNow(),ad=y.filter(p=>isAdult(p)&&p.trained).length;
-  $("count").textContent=T("{n} replied: {a} trained adults, {b} support",{n:y.length,a:ad,b:y.length-ad});
-  $("who").innerHTML=S.people.map(p=>{const u=usable(p),yes=u&&S.yes[p.id],o=offOn(p.id,today),main=need(p)?T("Consent missing"):isAdult(p)&&p.trained?T("Adult")+": "+T(JOB[p.job]):T("Support")+": "+T(JOB[ADULT.has(p.job)?p.second:p.job]);
-    return`<button id="y-${p.id}" data-id="${p.id}" aria-pressed="${!!yes}"${u?"":" disabled"}>${av(p)}<span>${esc(p.name)}<small>${esc(main)}${resting(p)?" · "+esc(T("Resting")):""}${p.reserve?" · "+esc(T("Reserve")):""}${o?" · "+esc(T("Today"))+": "+esc(T(WHY[o][0])):""}${p.busy?" · "+esc(p.busy):""}${yes?"<br>"+esc(T({day:"Day only",night:"Night only",both:"Day and night"}[yes])):""}</small></span></button>`}).join("");
+  $("count").textContent=T("{n} said yes: {a} trained adults, {b} support",{n:y.length,a:ad,b:y.length-ad});
+  $("rf").innerHTML=Object.entries(RF).map(([k,v])=>`<button id="rf-${k}" data-f="${k}" aria-pressed="${k===rf}">${esc(T(v[0]))} <b>${S.people.filter(v[1]).length}</b></button>`).join("");
+  const nw=S.people.filter(waiting).length;$("b-rem").hidden=forced||!nw||!(y.length||Object.keys(S.no).length);$("b-rem").textContent=T("Write a reminder to those who have not replied ({n})",{n:nw});
+  $("who").innerHTML=S.people.filter(p=>!rset||rset.has(p.id)).map(p=>{const u=usable(p),yes=u&&S.yes[p.id],o=offOn(p.id,today),main=need(p)?T("Consent missing"):isAdult(p)&&p.trained?T("Adult")+": "+T(JOB[p.job]):T("Support")+": "+T(JOB[ADULT.has(p.job)?p.second:p.job]);
+    return`<button id="y-${p.id}" data-id="${p.id}" class="${u&&S.no[p.id]?"no":""}" aria-pressed="${!!yes}"${u?"":" disabled"}>${av(p)}<span>${esc(p.name)}<small>${esc(main)}${resting(p)?" · "+esc(T("Resting")):""}${p.reserve?" · "+esc(T("Reserve")):""}${o?" · "+esc(T("Today"))+": "+esc(T(WHY[o][0])):""}${p.busy?" · "+esc(p.busy):""}${yes?"<br>"+esc(T({day:"Day only",night:"Night only",both:"Day and night"}[yes])):u&&S.no[p.id]?`<br><b>${esc(T("Not coming"))}</b>`:""}</small></span></button>`}).join("")||`<p class="soft">${esc(T("No one in this list."))}</p>`;
   $("cname").textContent=forced?T("Forced evacuation: send no one"):r.ok?T(r.c+" crew can be proposed"):T("Essential crew is not complete");
   $("cwhy").textContent=forced?T("Under-18s already on duty stay inside the centre with the shift adults.")+" "+T("Everyone else waits for the barangay's instruction."):r.ok?T(r.w):T("{n} essential posts are empty. Ask the city disaster office for help now. Under-18s are placed only when two adults cover the day shift.",{n:r.a.filter(x=>!x).length});
-  $("posts").innerHTML=forced?"":r.s.map((j,i)=>[j,i]).sort((a,b)=>isNight(Date.now())?(shift(r.s,b[1])==="night")-(shift(r.s,a[1])==="night"):0).map(([j,i])=>{const p=r.a[i];return`<div><span>${esc(T(JOB[j]))}, ${esc(T(shift(r.s,i)))}</span>${p?`<b>${esc(p.name)}</b>${duty.has(p.id)?`<span class="ok">✓ ${esc(T("On duty"))}</span>`:`<button id="ci-${p.id}" data-in="${p.id}" data-post="${j} ${shift(r.s,i)}" aria-label="${esc(T("Sign in"))} ${esc(p.name)}">${esc(T("Sign in"))}</button>`}`:`<span class="no">${esc(T("Empty"))}</span>`}</div>`}).join("");
-  setSel("tpl",opts(Object.fromEntries(Object.entries(TPL).filter(([k])=>!(forced&&["standby","crew"].includes(k)))),x=>x[0]));redraft();drawStep()}
+  $("posts").innerHTML=forced?"":r.s.map((j,i)=>[j,i]).sort((a,b)=>isNight(Date.now())?(shift(r.s,b[1])==="night")-(shift(r.s,a[1])==="night"):0).map(([j,i])=>{const p=r.a[i],ask=p?[]:askFor(r,i);return`<div><span>${esc(T(JOB[j]))}, ${esc(T(shift(r.s,i)))}${p?"":`<small>${esc(ask.length?T("Not replied yet: {x}",{x:ask.map(x=>x.name).join(", ")}):T("No one left to ask"))}</small>`}</span>${p?`<b>${esc(p.name)}</b>${duty.has(p.id)?`<span class="ok">✓ ${esc(T("On duty"))}</span>`:`<button id="ci-${p.id}" data-in="${p.id}" data-post="${j} ${shift(r.s,i)}" aria-label="${esc(T("Sign in"))} ${esc(p.name)}">${esc(T("Sign in"))}</button>`}`:`<span class="no">${esc(T("Empty"))}</span>`}</div>`}).join("");
+  setSel("tpl",opts(Object.fromEntries(Object.entries(TPL).filter(([k])=>!(forced&&["standby","crew","remind"].includes(k)))),x=>x[0]));redraft();drawStep()}
 let step=1;
 function drawStep(){const none=!S.people.length,f=S.flood.alert==="forced",pg={1:"p-alert",2:"p-who",3:"p-crew",4:"p-msg"};Object.entries(pg).forEach(([n,i])=>$(i).hidden=+n!==step||(none&&(n==="2"||n==="3")));$("p-none").hidden=!(none&&(step===2||step===3));
   for(let n=1;n<5;n++){const b=$("st-"+n);b.className=n<step?"done":"";n===step?b.setAttribute("aria-current","step"):b.removeAttribute("aria-current")}
-  $("stepn").textContent=T("Official alert");const to=step===1?(f?4:2):step===2?3:step===3?4:$("tpl").value==="standby"?2:0;$("bar").hidden=!to||none;$("next").dataset.n=to;$("next").textContent=to?T({2:"Enter replies",3:"Check the crew",4:"Write the message"}[to]):"";$("bart").textContent=step===2?$("cname").textContent:""}
-function goStep(n){const from=step;step=n;if(n===4&&from===3&&S.flood.alert!=="forced"&&$("tpl").value!=="crew"){$("tpl").value="crew";draft()}$("m-m").textContent=$("crew-m").textContent="";drawStep();scrollTo(0,0);$("st-"+n).focus({preventScroll:true})}
+  $("stepn").textContent=T("Official alert");const to=step===1?(f?4:2):step===2?3:step===3?4:["standby","remind"].includes($("tpl").value)?2:0;$("bar").hidden=!to||none;$("next").dataset.n=to;$("next").textContent=to?T({2:"Enter replies",3:"Check the crew",4:"Write the message"}[to]):"";$("bart").textContent=step===2?$("cname").textContent:""}
+function goStep(n){const from=step;step=n;if(n===2&&from!==2&&rf!=="all"){setRf("all");drawFlood()}if(n===4&&from===3&&S.flood.alert!=="forced"&&$("tpl").value!=="crew"){$("tpl").value="crew";draft()}$("m-m").textContent=$("crew-m").textContent="";drawStep();scrollTo(0,0);$("st-"+n).focus({preventScroll:true})}
 const TPL={standby:["Standby",()=>T("STANDBY. Reply within 1 hour: 1 for day and night, 2 for day only, 3 for night only, 0 if you cannot. Under-18s: day only. Do not leave home until the barangay confirms.")],
+remind:["Reminder to reply",()=>{const a=S.people.filter(waiting).map(p=>p.name);return a.length?T("NO REPLY YET: {x}. Please answer now: 1 for day and night, 2 for day only, 3 for night only, 0 if you cannot. Under-18s: day only. Do not leave home until the barangay confirms.",{x:a.join(", ")}):T("Everyone has replied. Thank you. Do not leave home until the barangay confirms.")}],
 crew:["Proposed crew",()=>{const r=crewNow();return(r.ok?T("PROPOSED CREW: {c}. For the barangay disaster lead to confirm.",{c:T(r.c)}):T("ESSENTIAL CREW NOT COMPLETE. City help needed."))+"\n"+r.s.map((j,i)=>`${T(JOB[j])} (${T(shift(r.s,i))}): ${r.a[i]?.name??T("EMPTY")}`).join("\n")+"\n"+T("Report to [place] by [time].")}],
 forced:["Forced evacuation",()=>T("FORCED EVACUATION. Under-18s on duty stay inside the centre with the shift adults. Everyone else waits for the barangay's instruction.")],
 over:["Stand down",()=>T("STAND DOWN. The barangay has ended this call-out. Sign out with the shift lead and reply SAFE when you are home. Thank you.")],
@@ -260,7 +277,7 @@ function drawPeople(){const q=fold($("q").value),NM=nowM(),a=S.people.filter(p=>
   $("sdue").innerHTML=near.map(line).join("")||`<li>${esc(T("No refreshers due in the next 60 days"))}</li>`;
   const rest=sk.filter(s=>!near.includes(s));$("slist").innerHTML=rest.length?`<h2>${esc(T("Up to date"))}</h2><ul class="list">${rest.map(line).join("")}</ul>`:"";
     $("psum").textContent=T("{n} of {t} people have every paper.",{n:S.people.filter(full).length,t:S.people.length});
-  const prow=p=>`<li><span><b>${esc(p.name)}</b>${need(p)?`<br><span class="bad">${esc(T("Needs parental consent"))}</span>`:""}</span><span class="row">${papersFor(p).map(k=>`<button id="pp-${p.id}-${k}" data-pp="${p.id}" data-k="${k}" aria-pressed="${!!S.papers[p.id]?.[k]}">${S.papers[p.id]?.[k]?"✓ ":""}${esc(T(PAPER[k]))}</button>`).join("")}</span></li>`,a1=all.filter(p=>!filed.has(p.id)),a2=all.filter(p=>filed.has(p.id)),op=$("pdone")?.open;
+  const prow=p=>`<li><span><b>${esc(p.name)}</b>${need(p)?`<br><span class="bad">${esc(T("Needs parental consent"))}</span>`:""}</span><span class="row">${need({...p,consent:false})?`<button id="pp-${p.id}-consent" data-pp="${p.id}" data-k="consent" aria-pressed="${p.consent}">${p.consent?"✓ ":""}${esc(T("Parental consent"))}</button>`:""}${papersFor(p).map(k=>`<button id="pp-${p.id}-${k}" data-pp="${p.id}" data-k="${k}" aria-pressed="${!!S.papers[p.id]?.[k]}">${S.papers[p.id]?.[k]?"✓ ":""}${esc(T(PAPER[k]))}</button>`).join("")}</span></li>`,a1=all.filter(p=>!filed.has(p.id)),a2=all.filter(p=>filed.has(p.id)),op=$("pdone")?.open;
   $("plist").innerHTML=a1.map(prow).join("")+(a2.length?`<details id="pdone"${op?" open":""}><summary>${esc(T("Complete: {n}",{n:a2.length}))}</summary><ul class="list">${a2.map(prow).join("")}</ul></details>`:"")}
 
 // ---- records ----
@@ -309,6 +326,7 @@ const open_=(v,s,to)=>{view(v);if(v==="people")sub(s);if(v==="week"&&s){wsub=s;w
 $("todo").onclick=e=>{const b=e.target.closest("button");if(b)open_(b.dataset.v,b.dataset.s,b.dataset.to)};$("more").onclick=()=>{allTodo=true;drawTodo()};
 $("wnav").onclick=e=>{const w=e.target.dataset.w;if(w){wsub=w;note=null;draw();scrollTo(0,0)}};
 $("tduty").onchange=e=>{const k=e.target.dataset.k;if(k){slot(monday(new Date()),k).done=e.target.checked;commit()}};$("tduty").onclick=e=>{const k=e.target.closest("button")?.dataset.k;if(k){week=monday(new Date());openPick(k,"who")}};
+$("live").onclick=()=>{const s=S.flood.alert==="forced"?4:Object.keys(S.yes).length?3:2;open_("callout");goStep(s)};$("ahead").onclick=e=>{const w=e.target.closest("button")?.dataset.w;if(w){week=w;draw();scrollTo(0,0);$("fwk").focus({preventScroll:true})}};
 $("subnav").onclick=e=>{const s=e.target.dataset.s;if(s)sub(s)};
 $("steps").onclick=e=>{const n=e.target.dataset.n;if(n)goStep(+n)};$("next").onclick=e=>goStep(+e.target.dataset.n);$("b-stand").onclick=()=>{$("tpl").value="standby";draft();goStep(4)};
 addEventListener("click",e=>{const b=e.target.closest?.("[data-sheet],[data-close]");if(b)b.dataset.sheet?sheet(b.dataset.sheet):askShut();else if(e.target.tagName==="DIALOG"&&e.clientY<e.target.getBoundingClientRect().top)askShut()});
@@ -319,7 +337,7 @@ document.querySelector("nav").onclick=e=>{const v=e.target.dataset.v;if(v){view(
 $("lang").onclick=()=>{L=L==="en"?"fil":"en";note=null;try{localStorage.setItem("pasabantay-lang",L)}catch(e){}statics();theme(isDark());draw();draft();$("d-add-t").textContent=T("Add person")};
 const copy=async(t,b)=>{const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent=T("Copied")}catch(e){b.textContent=T("Select the text and copy it")}setTimeout(()=>b.textContent=o,2200)};
 const print_=h=>{$("paper").innerHTML=h;print()};
-const shiftWeek=n=>{note=null;week=plus(week,n);$("wmsg").textContent="";draw()};$("wprev").onclick=()=>shiftWeek(-7);$("wnext").onclick=()=>shiftWeek(7);
+const shiftWeek=n=>{note=null;week=plus(week,n);$("wmsg").textContent="";draw()};$("wprev").onclick=$("fprev").onclick=()=>shiftWeek(-7);$("wnext").onclick=$("fnext").onclick=()=>shiftWeek(7);
 $("fill").onclick=()=>{const m=fill();commit();toast(m)};
 $("duties").onchange=e=>{const{k,r}=e.target.dataset;if(!k)return;const d=slot(week,k);d[r]=r==="done"?e.target.checked:e.target.value;if(!d.who)d.done=false;note=null;commit()};
 $("duties").onclick=e=>{const b=e.target.closest("[data-pick]");if(b)return openPick(b.dataset.pick,b.dataset.r);const k=e.target.dataset.swap;if(k){let m;undoable(()=>m=swap(k),"Duty changed.");note={k,w:week,m};draw();$("w-"+k+"-who").focus()}};
@@ -334,8 +352,9 @@ $("onduty").onclick=e=>{const l=S.log.find(x=>x.id===e.target.dataset.out);if(l)
 $("recent").onclick=e=>{const f=S.log.find(x=>x.id===e.target.dataset.fix);if(f){const t=+new Date($("t-"+f.id).value),late=!(t>=f.in&&t<=Date.now()),over=S.log.some(x=>x!==f&&x.p===f.p&&x.in>=f.in&&x.in<t);if(!late&&!over)f.out=t;e.target.blur();commit();$("rec-m").textContent=late?T("The finish time must be after the start and not in the future."):over?T("That overlaps this person's next sign-in."):"";if(!late&&!over)toast(T("Finish time saved."));return}
   const i=e.target.dataset.rm;if(i){e.target.blur();undoable(()=>S.log=S.log.filter(x=>x.id!==i))}};
 $("alert").onchange=e=>{S.flood.alert=e.target.value;commit();const v={red:"crew",forced:"forced"}[S.flood.alert]??"standby";if($("tpl").value===v)redraft();else{$("tpl").value=v;draft()}};$("tasks").onchange=e=>{const k=e.target.dataset.task;if(k){if(e.target.checked)S.flood.done[k]=true;else delete S.flood.done[k];commit()}};
-$("who").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=b.dataset.id,kid=!isAdult(who(i)),n=kid?null:{both:"day",day:"night",night:null}[S.yes[i]];if(!S.yes[i])S.yes[i]=kid?"day":"both";else if(n)S.yes[i]=n;else delete S.yes[i];commit();redraft()};
-$("clear").onclick=()=>undoable(()=>S.yes={},"Replies cleared.");
+$("who").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=b.dataset.id,kid=!isAdult(who(i)),n=kid?null:{both:"day",day:"night",night:null}[S.yes[i]];if(S.no[i])delete S.no[i];else if(!S.yes[i])S.yes[i]=kid?"day":"both";else if(n)S.yes[i]=n;else{delete S.yes[i];S.no[i]=true}commit();redraft()};
+$("rf").onclick=e=>{const f=e.target.closest("button")?.dataset.f;if(f){setRf(f);draw()}};$("b-rem").onclick=()=>{$("tpl").value="remind";draft();goStep(4)};
+$("clear").onclick=()=>{setRf("all");undoable(()=>{S.yes={};S.no={}},"Replies cleared.")};
 $("tpl").onchange=()=>{draft();drawStep()};$("mcopy").onclick=async e=>{const b=e.target,m=$("msg").value.match(/\[(place|time|name|lugar|oras|pangalan)\]/);if(m){$("msg").focus();$("msg").setSelectionRange(m.index,m.index+m[0].length);$("m-m").textContent=T("Fill in the words in [brackets] first, then copy.");return}$("m-m").textContent="";copy($("msg").value,b)};
 $("msms").onclick=()=>{location.href="sms:"+(/iPhone|iPad/.test(navigator.userAgent)?"&":"?")+"body="+encodeURIComponent($("msg").value)};
 if(navigator.share){$("mshare").hidden=false;$("mshare").onclick=()=>navigator.share({text:$("msg").value}).catch(()=>{})}
@@ -349,6 +368,17 @@ $("f").onsubmit=e=>{e.preventDefault();const p={id:edit??uid("p")};F.forEach(k=>
   if(ym(p.birth)>nowM()){$("f-msg").textContent=T("The birth month cannot be in the future.");return}
   const i=S.people.findIndex(x=>x.id===edit);if(i>=0)S.people[i]=p;else S.people.push(p);shut();stop();commit();toast(T("{a} saved.",{a:p.name}));$("e-"+p.id)?.scrollIntoView({block:"center"})};
 $("q").oninput=drawPeople;
+// one person a line: name, birth month, own job, essential job. Lines with a problem stay in the box.
+function month(s){let m;s=fold(s.trim());if(m=s.match(/^(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?$/))return m[1]+"-"+two(+m[2]);if(m=s.match(/^(\d{1,2})[-/.](\d{4})$/))return m[2]+"-"+two(+m[1]);if(m=s.match(/^([a-z]{3})[a-z]*\.? +(\d{4})$/)){const i=Math.max(...["en","fil"].map(l=>MN[l].findIndex(x=>fold(x)===m[1])));if(i>=0)return m[2]+"-"+two(i+1)}return""}
+const jobOf=s=>{const q=fold(s.trim());return q.length<3?"":Object.keys(JOB).find(k=>[JOB[k],T(JOB[k])].some(x=>fold(x)===q))??Object.keys(JOB).find(k=>[JOB[k],T(JOB[k])].some(x=>fold(x).startsWith(q)))??""};
+function readMany(){const ok=[],bad=[],seen=new Set(S.people.map(p=>fold(p.name)));$("many").value.split(/\r?\n/).forEach((line,i)=>{if(!line.trim()||(!i&&!/\d/.test(line)))return;
+  const[name="",b="",j="",s=""]=line.split(/[\t,;]/).map(x=>x.trim()),birth=month(b),job=j?jobOf(j):"info",second=s?jobOf(s):job==="reg"?"warn":"reg",no=m=>bad.push({line,m});
+  if(!name||name.length>40)return no(T("Enter a name."));if(!MONTH.test(birth)||+birth.slice(0,4)<1950)return no(T("Use a birth month like 2009-08."));if(ym(birth)>nowM())return no(T("The birth month cannot be in the future."));
+  if(!job||!second)return no(T("Job not recognised."));if(!ESS.includes(second)||second===job)return no(T("Choose an essential job different from their own job."));if(seen.has(fold(name)))return no(T("Someone already has this name. Add an initial."));
+  seen.add(fold(name));ok.push({id:uid("p"),name,birth,job,second,third:"",busy:"",leaves:"",trained:false,served:false,consent:false,reserve:false})});return{ok,bad}}
+function drawMany(){const{ok,bad}=readMany();$("many-go").disabled=!ok.length;$("many-go").textContent=ok.length===1?T("Add 1 person"):T("Add {n} people",{n:ok.length});$("many-l").innerHTML=bad.map(x=>`<li><span><b>${esc(x.line.slice(0,60))}</b><small class="bad">${esc(x.m)}</small></span></li>`).join("");$("many-l").hidden=!bad.length}
+$("many").oninput=drawMany;$("b-many").onclick=()=>{drawMany();sheet("d-many")};
+$("mf").onsubmit=e=>{e.preventDefault();const{ok,bad}=readMany();if(!ok.length)return;$("many").value=bad.map(x=>x.line).join("\n");if(!bad.length)shut();undoable(()=>S.people.push(...ok),"People added. Next, tick consent in Papers.");drawMany()};
 $("tb").onclick=e=>{const d=e.target.closest("button")?.dataset;if(d?.e){const p=who(d.e);edit=p.id;F.forEach(k=>$("f-"+k).value=p[k]??"");C.forEach(k=>$("f-"+k).checked=!!p[k]);$("f-save").textContent=T("Save changes");$("f-del").hidden=false;$("d-add-t").textContent=p.name;sheet("d-add")}};
 $("f-del").onclick=()=>{const i=edit;if(!i)return;shut();stop();picked.delete(i);undoable(()=>{S.people=S.people.filter(p=>p.id!==i);S.log.forEach(l=>{if(l.p===i&&!l.out)l.out=Math.max(l.in,Date.now())});S=clean(S)})};
 $("undo").onclick=()=>{if(gone){S=JSON.parse(gone);commit();redraft()}};
@@ -358,7 +388,7 @@ $("hands").oninput=e=>{const h=S.hand.find(x=>x.id===e.target.dataset.h);if(h&&!
 $("hands").onclick=e=>{const d=e.target.dataset,h=S.hand.find(x=>x.id===(d.hp||d.hr||d.hx));if(!h)return;if(d.hp)print_(H1(T("Role card")+": "+T(JOB[who(h.from).job]))+`<p>${esc(nm(h.from))} → ${esc(nm(h.to))}</p><p style="white-space:pre-wrap;margin-top:12px">${esc(h.card)}</p>`);if(d.hr){who(h.from).reserve=true;commit()}if(d.hx)undoable(()=>S.hand=S.hand.filter(x=>x!==h))};
 $("sf").onsubmit=e=>{e.preventDefault();if(!who($("s-p").value)||!DAY.test($("s-d").value))return;S.skills.push({id:uid("k"),p:$("s-p").value,k:$("s-k").value,d:$("s-d").value,m:Math.min(60,Math.max(1,Math.round(+$("s-m").value)||12)),by:$("s-by").value.trim()});shut();commit();toast(T("Skill saved."))};
 $("d-skill").addEventListener("click",e=>{const i=e.target.dataset.sx;if(i)undoable(()=>S.skills=S.skills.filter(s=>s.id!==i))});
-$("plist").onclick=e=>{const{pp,k}=e.target.dataset;if(pp){const o=S.papers[pp]??={};if(o[k])delete o[k];else o[k]=true;commit()}};
+$("plist").onclick=e=>{const{pp,k}=e.target.dataset;if(pp&&k==="consent"){who(pp).consent=!who(pp).consent;commit();redraft();return}if(pp){const o=S.papers[pp]??={};if(o[k])delete o[k];else o[k]=true;commit()}};
 $("d-who").onclick=e=>{const i=e.target.dataset.id;if(i){picked.has(i)?picked.delete(i):picked.add(i);e.target.setAttribute("aria-pressed",picked.has(i))}};
 $("df").onsubmit=e=>{e.preventDefault();if(!DAY.test($("d-d").value))return;if(!picked.size){$("d-m").textContent=T("Tap at least one person.");return}const c=[...picked];S.drills.push({id:uid("d"),t:$("d-t").value,d:$("d-d").value,came:c,ready:ready(c),wrong:$("d-w").value.trim(),owner:$("d-o").value,fixed:false});picked.clear();$("d-w").value="";$("d-m").textContent="";shut();commit();toast(T("Drill saved."))};
 $("drills").onclick=e=>{const i=e.target.dataset.dx;if(i)undoable(()=>S.drills=S.drills.filter(x=>x.id!==i))};$("drills").onchange=e=>{const x=S.drills.find(y=>y.id===e.target.dataset.fx);if(x){x.fixed=e.target.checked;commit()}};
@@ -375,7 +405,7 @@ $("bgo").onclick=()=>pend?.();
 $("bload").onclick=()=>load($("bk").value);$("bin").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("bk").value=await f.text();e.target.value="";load($("bk").value);};
 $("bsample").onclick=()=>twice("sample",()=>replace(sample(),T("Sample team restored.")),"Reset to sample team");const fresh=()=>{const o=clean({people:[]});o.saved=Date.now();replace(o,T("Empty team ready."));open_("people","team");toast(T("Empty team ready."))};
 $("bempty").onclick=()=>twice("empty",fresh,"Start with an empty team");let own=0;$("own").onclick=e=>{if(Date.now()-own<5e3){own=0;e.target.textContent=T("Start my own team");fresh()}else{own=Date.now();e.target.textContent=T("Tap again to clear the sample");setTimeout(()=>e.target.textContent=T("Start my own team"),5e3)}};
-$("newflood").onclick=()=>{if(on().some(l=>l.act==="flood"))return toast(T("People are still on flood duty. Sign them out first."));undoable(()=>{S.flood={alert:"none",done:{}};S.yes={}},"New flood started.");$("tpl").value="standby";draft();goStep(1)};
+$("newflood").onclick=()=>{if(on().some(l=>l.act==="flood"))return toast(T("People are still on flood duty. Sign them out first."));undoable(()=>{S.flood={alert:"none",done:{}};S.yes={};S.no={}},"New flood started.");$("tpl").value="standby";draft();goStep(1)};
 const theme=d=>{document.documentElement.dataset.theme=d?"dark":"light";document.querySelector("meta[name=theme-color]").content=d?"#0e1012":"#f3f4f5";$("theme").textContent=T(d?"Use bright colours":"Use dark colours")},isDark=()=>document.documentElement.dataset.theme==="dark";
 $("theme").onclick=()=>{theme(!isDark());try{localStorage.setItem("pasabantay-theme",isDark()?"dark":"light")}catch(e){}};
 let prompt_=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("insrow").hidden=false});$("install").onclick=async()=>{if(prompt_){prompt_.prompt();prompt_=null;$("insrow").hidden=true}};
@@ -386,7 +416,8 @@ addEventListener("storage",e=>{if(e.key===KEY)sync()});
 let dayNow=iso(new Date());
 const tick=()=>{if(document.hidden)return;sync();const nd=iso(new Date());
   if(nd!==dayNow&&!document.querySelector("dialog[open]")){if(week===monday(day(dayNow)))week=monday(new Date());["of-a","of-b","s-d","d-d"].forEach(i=>{if($(i).value===dayNow)$(i).value=nd});$("s-d").max=$("d-d").max=nd;$("f-birth").max=nd.slice(0,7);dayNow=nd;draw()}
-  chrome_();if(cur==="week"&&!document.querySelector("dialog[open]")){const i=document.activeElement?.id;drawTodo();drawDuty();if(i&&document.activeElement===document.body)$(i)?.focus({preventScroll:true})}};
+  chrome_();if(cur==="week"&&!document.querySelector("dialog[open]")){const i=document.activeElement?.id;drawLive();drawTodo();drawDuty();if(i&&document.activeElement===document.body)$(i)?.focus({preventScroll:true})}};
+new ResizeObserver(()=>document.documentElement.style.setProperty("--nav",document.querySelector("nav").offsetHeight+"px")).observe(document.querySelector("nav"));
 setInterval(tick,6e4);document.addEventListener("visibilitychange",tick);
 function fields(){setSel("f-job",opts(JOB));setSel("f-second",ESS.map(k=>`<option value="${k}">${esc(T(JOB[k]))}</option>`).join(""));setSel("f-third",`<option value="">${esc(T("None"))}</option><option value="aid">${esc(T("First aid"))}</option><option value="evac">${esc(T("Evacuation"))}</option>`)}
 const today=iso(new Date());$("s-d").max=$("d-d").max=today;$("f-birth").max=today.slice(0,7);["of-a","of-b","s-d","d-d"].forEach(i=>$(i).value=today);$("r-m").value=today.slice(0,7);

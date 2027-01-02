@@ -5,9 +5,9 @@
 **Prototype.** Built with Claude, an AI tool. It has not been tested by a real team or approved by any barangay, city office or NGO. The sample people are made up.
 
 ## What it does
-- **This week:** what needs attention today, who is on duty, weekly duties with backups and swaps, and who is free
-- **Flood:** four steps (alert, replies, crew, message) and a checklist
-- **People:** team list, handovers, skills and refreshers, volunteer papers, and data backup
+- **This week:** what needs attention today, who is on duty, weekly duties with backups and swaps, who is free, and the weakest day in each of the next six weeks
+- **Flood:** four steps (alert, replies, crew, message) and a checklist. Replies are yes, not coming or no reply, and each empty post lists who has not answered yet
+- **People:** team list (one by one or pasted from a spreadsheet), handovers, skills and refreshers, volunteer papers, and data backup
 - **Turning 18:** who becomes an adult and when, and who to invite to training
 - **Records:** drills, monthly report and service record
 - Settings: four colours, bright or dark screen, English or Filipino. The Filipino text still needs a fluent speaker's check.
@@ -34,5 +34,6 @@ Needs Python and Google Chrome.
 pip install playwright
 python tests/test_rules.py
 python tests/test_data.py
+python tests/test_replies.py
 ```
 When you change a file, raise the cache number in `sw.js` so installed copies update.
